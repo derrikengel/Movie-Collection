@@ -53,7 +53,7 @@
 <script setup>
     import { computed, ref } from 'vue'
     import appletvIcon from '@/assets/icons/apple-tv.svg?raw'
-    import fandangoIcon from '@/assets/icons/fandango-at-home.svg?raw'
+    import fandangoIcon from '@/assets/icons/fandango.svg?raw'
     import youtubeIcon from '@/assets/icons/youtube.svg?raw'
     import plexIcon from '@/assets/icons/plex.svg?raw'
     import moviesAnywhereIcon from '@/assets/icons/movies-anywhere.svg?raw'
@@ -68,7 +68,7 @@
     const popoverEl = ref(null)
 
     const services = {
-        fandango_at_home: { name: 'Fandango at Home', icon: fandangoIcon },
+        fandango_at_home: { name: 'Fandango', icon: fandangoIcon },
         apple_tv: { name: 'Apple TV', icon: appletvIcon },
         youtube: { name: 'YouTube', icon: youtubeIcon },
         plex: { name: 'Plex', icon: plexIcon },

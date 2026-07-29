@@ -76,7 +76,7 @@ A mobile-first PWA for browsing, searching, and filtering a household movie coll
 /* Utility */
 
 /* Service brand tokens (utility classes on container elements) */
-/* .svc-fandango-at-home / .svc-movies-anywhere / .svc-apple-tv / .svc-youtube / .svc-plex */
+/* .svc-fandango / .svc-movies-anywhere / .svc-apple-tv / .svc-youtube / .svc-plex */
 /* Each sets --brand-fg, --brand-bg, --btn-bg, --btn-fg */
 
 /* Spacing: --size-0-5, --size-1 through --size-24 (0.25rem base) */

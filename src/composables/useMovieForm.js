@@ -15,7 +15,7 @@ export const genreSuggestions = [
 export const discOptions = ['4K Blu-ray', 'Blu-ray', 'DVD']
 
 export const serviceOptions = [
-    { value: 'fandango_at_home', label: 'Fandango at Home', brandClass: 'svc-fandango-at-home' },
+    { value: 'fandango_at_home', label: 'Fandango', brandClass: 'svc-fandango' },
     { value: 'movies_anywhere', label: 'Movies Anywhere', brandClass: 'svc-movies-anywhere' },
     { value: 'apple_tv', label: 'Apple TV', brandClass: 'svc-apple-tv' },
     { value: 'youtube', label: 'YouTube', brandClass: 'svc-youtube' },

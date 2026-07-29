@@ -294,16 +294,19 @@
             box-shadow: var(--shadow-2xl);
             scale: 1.25;
             z-index: 20;
+            will-change: scale;
 
             .cardOverlay {
                 opacity: 1;
                 pointer-events: auto;
+                will-change: opacity;
             }
 
             .cardTitle,
             .tags {
                 opacity: 1;
                 translate: none;
+                will-change: opacity, translate;
             }
         }
     }
