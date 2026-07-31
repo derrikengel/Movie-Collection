@@ -94,8 +94,12 @@
         return bestQualityServices[0]
     })
 
+    const serviceClassOverrides = {
+        fandango_at_home: 'svc-fandango',
+    }
+
     function serviceClass(slug) {
-        return `svc-${slug.replaceAll('_', '-')}`
+        return serviceClassOverrides[slug] ?? `svc-${slug.replaceAll('_', '-')}`
     }
 
     function serviceIcon(slug) {
