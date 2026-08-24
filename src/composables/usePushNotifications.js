@@ -55,19 +55,9 @@ export function usePushNotifications() {
 
             const subJson = subscription.toJSON()
 
-            const { data: savedRow } = await supabase
+            await supabase
                 .from('push_subscriptions')
-                .select('id')
-                .eq('user_id', auth.user.id)
-                .filter('subscription->>endpoint', 'eq', subJson.endpoint)
-                .maybeSingle()
-
-            if (!savedRow) {
-                await supabase.from('push_subscriptions').insert({
-                    user_id: auth.user.id,
-                    subscription: subJson,
-                })
-            }
+                .upsert({ user_id: auth.user.id, subscription: subJson }, { onConflict: 'user_id,endpoint' })
 
             isSubscribed.value = true
         } finally {
@@ -88,7 +78,7 @@ export function usePushNotifications() {
                 .from('push_subscriptions')
                 .delete()
                 .eq('user_id', auth.user.id)
-                .filter('subscription->>endpoint', 'eq', endpoint)
+                .eq('endpoint', endpoint)
         }
 
         isSubscribed.value = false
