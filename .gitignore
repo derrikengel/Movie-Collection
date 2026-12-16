@@ -48,3 +48,6 @@ dev-dist
 
 # Supabase CLI
 supabase/.temp
+
+# Toolkit scratch space
+_scratch/

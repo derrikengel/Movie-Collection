@@ -1,0 +1,145 @@
+{
+  "skills": {
+    "bdd-principles": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "9d098bd77180d31bb1d77ba4366f73b492eee4a4658451ead9ff2d1179000864",
+      "skillPath": "skills/core/reference/bdd-principles/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "code-review": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "5d8dcb3bb68621bb4ca4f88af53cf451d660973c6d07f624c34ba1547d03cf18",
+      "skillPath": "skills/core/spellbook/code-review/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "commit-message": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "75e032dc30ce66001af46615d151a5a3d9a0d139331a54a2eeb3e3fa9f5ae154",
+      "skillPath": "skills/core/spellbook/commit-message/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "design-system-authoring": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "79cc45818b5a4f22d4790fa02e014d7256154cc286e56221bccff099fa1c73a7",
+      "skillPath": "skills/core/reference/design-system-authoring/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "explore": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "ef29443642687de3423f61a7a1aa369b1a8673df0d7947517b1f29b4e8753e08",
+      "skillPath": "skills/core/spellbook/explore/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "feature": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "1bd664e646f95e1613fc1f1d1d3b617eba8f73bd142b1628b5bc40aea1c9d8f1",
+      "skillPath": "skills/core/spellbook/feature/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "implement-step": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "2e5d961eb0df676f89d834efab80a579908ee5cc061155f5eb48d32a6295ca8a",
+      "skillPath": "skills/core/spellbook/implement-step/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "memory-discipline": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "52557a2be79d318fe7d4e11e548cc2f7314756ed40446965c79a3e44f45de8c0",
+      "skillPath": "skills/core/reference/memory-discipline/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "plan": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "f4500083462a7b4b05d30c910adf3800f0664e9fa823743d52af6fb24e8544ed",
+      "skillPath": "skills/core/spellbook/plan/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "prose-discipline": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "110c6331a9e4d28ba30c306eab1ec74b5b3d0cefb291fe0c46c2509a3f389667",
+      "skillPath": "skills/core/reference/prose-discipline/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "retrofit": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "6f65aa72bc58fc45b858220858160f9aa9b966df27efc5ff59d03daf23e7f1eb",
+      "skillPath": "skills/core/spellbook/retrofit/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "reviewer-discipline": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "23214bbbcd2e0fe88845268fca49969fb52d571d97698cb35463cad06d9cbe17",
+      "skillPath": "skills/core/reference/reviewer-discipline/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "security-review-rules": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "acb3f8a9643e7953afcc2726e02933cf9439935dc6a77f977b09cacd5b0b3639",
+      "skillPath": "skills/core/reference/security-review-rules/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "setup": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "ef21c4a290899fb2666aa9befb96ba16080f02622e995c0e4aa5254f3e48eb4e",
+      "skillPath": "skills/core/spellbook/setup/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "spec": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "de1819168d071d2fbc21f67ff01921484ca003c04d7023ab4f51370f9eb80bc7",
+      "skillPath": "skills/core/spellbook/spec/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "tdd-principles": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "6b62147c625f318c59fd27b73bf4faa2de9a727ddad0990c5101101feee569dc",
+      "skillPath": "skills/core/reference/tdd-principles/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "test-content-principles": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "f4cb482bc810434d22543dd9c6bea3462346e40ba2375292bff48dcbb6234e87",
+      "skillPath": "skills/core/reference/test-content-principles/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "testify": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "4d18f6ee472d44bee950d9cda1b9a06d60337ec258972e8e580fd8c516daf51b",
+      "skillPath": "skills/core/spellbook/testify/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "update-toolkit": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "82611d8a5ea0ca49e182afafe9ceefa006b65c7fa181b5af373b96e1696c048e",
+      "skillPath": "skills/core/spellbook/update-toolkit/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    },
+    "workflow": {
+      "commit": "2f02e3ee08beb45f66b5d1ab3e9ddf1fa0eb8490",
+      "computedHash": "deb353bef334fd8324ab1f198e0fcfbf281e7cb520fdf6922ccfa977754346ee",
+      "skillPath": "skills/core/reference/workflow/SKILL.md",
+      "source": "robot-denny/cantrip",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
