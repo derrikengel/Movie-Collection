@@ -350,11 +350,11 @@ See `docs/adr/0002-supabase-edge-function-vapid-push.md` for the design rational
 
 ### Issue tracker
 
-Issues live in GitHub Issues on `derrikengel/Movie-Collection`. See `docs/agents/issue-tracker.md`.
+Tasks (features, bugs, design, data) live in the Notion database **Movie Site**, not GitHub Issues. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+The five triage roles map to the Notion board's Status property where possible. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
