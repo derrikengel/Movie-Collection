@@ -23,5 +23,6 @@ Signed-in E2E needs `E2E_TEST_EMAIL` / `E2E_TEST_PASSWORD` in local `.env`. The 
 `fixme` until the Test Account's `profiles.is_admin` is set to true. First run on a new machine:
 `npx playwright install chromium`.
 
-The older suite in `stash@{0}` ("tests setup", July 2026) is still unapplied. Restore files from it one
-at a time and check each against current code.
+Tests are written test-first with new work, never backfilled onto existing code (docs/testing.md,
+"When tests get written"). The backfilled suite in `stash@{0}` ("tests setup", July 2026) was set aside
+for that reason. Do not restore tests from it.

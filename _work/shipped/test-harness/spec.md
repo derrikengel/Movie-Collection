@@ -16,16 +16,19 @@ so the next increment, `actor-identity-tmdb-refresh`, can be built test-first.
 ## Background: what happened to the earlier tests
 
 On 2026-07-21 a full Vitest + Playwright setup (about 40 files) was put away with `git stash -u` as
-`stash@{0}` "tests setup" and never restored. The Test Account hiding landed separately the same day
+`stash@{0}` "tests setup" and never restored. It was set aside on purpose: those tests were written
+after the fact for existing code, and the owner chose to add tests test-first with new work instead. The Test Account hiding landed separately the same day
 (`c647c7a`, as `VITE_TEST_PROFILE_ID` rather than the stash's list-shaped `VITE_HIDDEN_PROFILE_IDS`).
 `git stash -u` removes files but not folders, which left the empty `e2e/` directories behind.
 
 The stash was not applied wholesale: master had moved 14 commits since, and the stash also refactors
 source files (`useMovieSubmit`, `filters`, `tmdb`). Its infrastructure (Playwright config, auth setup,
-Supabase mock, router-guard spec) was reused; the rest stays in the stash for piecemeal restoration.
+Supabase mock, router-guard spec) was reused. Its backfilled tests were not, and are not meant to be.
 
 ## Decisions
 
+- **Test-first, no backfill.** Tests arrive with new work, written before the code (per each spec's
+  Testing Guidelines). The handful of tests in this increment only prove each layer runs.
 - **Vitest config lives in `vite.config.js`** so tests share the app's alias and plugins. Default
   environment is Node; jsdom is opt-in per file.
 - **Unit tests cannot reach Supabase**: the test env points `VITE_SUPABASE_URL` at a dead local address.

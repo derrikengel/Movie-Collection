@@ -86,14 +86,14 @@ VITE_TEST_PROFILE_ID=  # its profiles.id, which hides it from other users
 - `e2e/.auth/test-account.json` holds a live session token. It is git-ignored; delete it to force a
   fresh sign-in.
 
-## Older tests in the stash
+## When tests get written
 
-A fuller suite from July 2026 is still in `git stash` as "tests setup": unit tests for most stores
-and components, plus list-toggle, profile and request E2E flows. It was never applied and predates
-later changes, so restore files from it one at a time and check each against the current code:
+Tests are written first, as part of new work: each increment's spec lists what to test under
+**Testing Guidelines**, and each step writes a failing test before the code that makes it pass.
+Existing code is not backfilled with tests after the fact. A test written to match code that already
+exists tends to lock in what the code does, bugs included, rather than what it should do. Existing
+code gets tests when new work changes it.
 
-```sh
-git show 'stash@{0}^3:src/stores/__tests__/filters.spec.js' > src/stores/__tests__/filters.spec.js
-```
-
-`stash@{0}^3` is the stash's untracked-files commit; `git show --stat 'stash@{0}^3'` lists its files.
+The few tests here at the start exist only to prove each layer of the harness runs. An earlier
+backfilled suite from July 2026 sits in `git stash` as "tests setup". It was set aside for this
+reason, and it is not a source of tests to restore.
