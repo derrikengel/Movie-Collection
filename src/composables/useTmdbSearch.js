@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { toCastMembers } from '@/lib/tmdb'
 
 export function useTmdbSearch() {
     const tmdbQuery = ref('')
@@ -41,12 +42,6 @@ export function useTmdbSearch() {
             }).then(r => r.json()),
         ])
 
-        const cast_members = (credits.cast ?? []).slice(0, 10).map(({ name, character, profile_path }) => ({
-            name,
-            character,
-            profile_path: profile_path ?? '',
-        }))
-
         const usRelease = releases.results?.find(r => r.iso_3166_1 === 'US')
         const certification = usRelease?.release_dates?.find(d => d.certification)?.certification ?? ''
         const trailer = videos.results?.find(v => v.type === 'Trailer' && v.site === 'YouTube')
@@ -63,7 +58,7 @@ export function useTmdbSearch() {
             backdrop_path: details.backdrop_path ?? '',
             genres: details.genres.map(g => g.name).filter(g => g !== 'TV Movie'),
             trailer_youtube_id: trailer?.key ?? '',
-            cast_members,
+            cast_members: toCastMembers(credits),
             tmdb_collection_id: details.belongs_to_collection?.id ?? null,
             tmdb_collection_name: details.belongs_to_collection?.name ?? null,
         }
