@@ -18,7 +18,7 @@ Full annotated tree in CLAUDE.md § Project File Structure. Where each kind of t
 | Edge Function | `supabase/functions/<name>/` | `notify-movie-added` |
 | Static assets | `public/` | |
 | Domain glossary | `CONTEXT.md` | |
-| Decision records | `docs/adr/NNNN-<slug>.md` | `0004-related-movies-via-tmdb-collections.md` |
+| Decision records | `_work/<slug>/discovery.md`, archived to `_work/shipped/<slug>/` | `_work/shipped/related-movies/discovery.md` |
 
 ## Generated output
 

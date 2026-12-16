@@ -5,7 +5,7 @@ export function slugifyName(name) {
 /**
  * Actor identity has no stable ID in the schema (cast_members stores only name +
  * profile_path), so profile_path is the primary key and name is the fallback for
- * actors with no TMDB photo. See docs/adr/0003-actor-identity-by-profile-path.md.
+ * actors with no TMDB photo. See _work/shipped/actor-filmography/discovery.md.
  */
 export function slugifyActor(name, profilePath) {
     const nameSlug = slugifyName(name)

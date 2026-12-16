@@ -58,9 +58,9 @@ sentences, tables for reference facts, no marketing tone. Domain terms follow `C
   keyed by `VITE_TEST_PROFILE_ID`. New features that list profiles must read `allProfiles`, not query
   `profiles` directly. (CONTEXT.md, Accounts)
 - **Push notifications are server-initiated only**, via DB webhooks into Edge Functions. Never trigger a
-  push from the client. (CONTEXT.md, ADR-0002)
-- **Check `docs/adr/` for the area being changed** and flag any contradiction rather than silently
-  overriding it. (docs/agents/domain.md)
+  push from the client. (CONTEXT.md, `_work/shipped/push-notifications/discovery.md`)
+- **Check `_work/shipped/*/discovery.md` for the area being changed** and flag any contradiction with a
+  recorded decision rather than silently overriding it.
 
 ## Implementation rules
 
@@ -85,11 +85,13 @@ configured, so these are enforced by review, not tooling.
 
 A feature, named by a kebab-case slug (e.g. `push-notifications`). One feature typically spans a view or
 component, its store or composable, sometimes Supabase (schema, RLS, Edge Function), and a docs update
-(CLAUDE.md, CONTEXT.md, or a new ADR) — usually landing as a single commit on `master`.
+(CLAUDE.md, CONTEXT.md, or the increment's `discovery.md` when a design choice was weighed) — usually
+landing as a single commit on `master`.
 
 ## Memory
 
 - Claude Code auto-memory: per-user, outside the repo, not committed.
 - Reviewer agents declare `memory: project`, so their memory lives in `.claude/agent-memory/<agent>/`
   and is committed. (Not created yet; it appears on first use.)
-- Durable domain knowledge goes in `CONTEXT.md` (glossary) and `docs/adr/` (decisions), both committed.
+- Durable domain knowledge goes in `CONTEXT.md` (glossary). Design decisions go in the increment's
+  `discovery.md` (written by `/explore`) and archive with it under `_work/shipped/`. Both are committed.

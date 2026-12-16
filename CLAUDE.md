@@ -281,7 +281,7 @@ Both use VAPID Web Push (`web-push` library) against rows in `push_subscriptions
 - **`notify-movie-added`** — triggered by a DB webhook on `movies` INSERT. Cross-references `movie_requests`/`request_wants` by `tmdb_id` to personalize the push ("Your Requested Movie Added" vs "New Movie Added") and fans out to all subscriptions.
 - **`notify-request-activity`** — triggered by a DB webhook on `request_wants` INSERT. Sends only to the hardcoded `MY_USER_ID` recipient, skips self-triggered notifications, and distinguishes "New Request" vs "Request Update" (someone joined an existing want).
 
-See `docs/adr/0002-supabase-edge-function-vapid-push.md` for the design rationale.
+See `_work/shipped/push-notifications/discovery.md` for the design rationale.
 
 ---
 
@@ -346,16 +346,12 @@ See `docs/adr/0002-supabase-edge-function-vapid-push.md` for the design rational
 
 ---
 
-## Agent skills
+## Agent workflow
 
-### Issue tracker
+This project uses the cantrip toolkit (`.claude/skills/`, configured in `.agents/config/`).
 
-Tasks (features, bugs, design, data) live in the Notion database **Movie Site**, not GitHub Issues. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-The five triage roles map to the Notion board's Status property where possible. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context layout — `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+- **Glossary:** `CONTEXT.md`. Use its terms for domain concepts.
+- **Decisions:** each increment's `discovery.md`, archived under `_work/shipped/<slug>/`. Read the ones
+  for the area you're changing and flag any contradiction. No ADRs; don't create `docs/adr/`.
+- **Task board:** the Notion database **Movie Site**
+  (https://app.notion.com/p/cfc038572406838db498816180514a19), not GitHub Issues.
