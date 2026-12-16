@@ -10,15 +10,20 @@ import { vi } from 'vitest'
 export const supabaseMock = { from: vi.fn() }
 
 const queues = new Map()
+const inserts = new Map()
 
-function makeChainable(response) {
+function makeChainable(table, response) {
     const chainable = {
         select: () => chainable,
         eq: () => chainable,
         order: () => chainable,
         limit: () => chainable,
         upsert: () => chainable,
-        insert: () => chainable,
+        insert: payload => {
+            if (!inserts.has(table)) inserts.set(table, [])
+            inserts.get(table).push(payload)
+            return chainable
+        },
         update: () => chainable,
         delete: () => chainable,
         single: () => chainable,
@@ -38,14 +43,20 @@ export function queueResponse(table, response) {
     queues.get(table).push(response)
 }
 
+/** Payloads passed to `.from(table).insert(...)`, in call order. */
+export function insertedInto(table) {
+    return inserts.get(table) ?? []
+}
+
 /** Clears queued responses and call history. Call in `beforeEach` for a clean slate per test. */
 export function resetSupabaseMock() {
     queues.clear()
+    inserts.clear()
     supabaseMock.from.mockReset()
     supabaseMock.from.mockImplementation(table => {
         const queue = queues.get(table)
         const response = queue?.length ? queue.shift() : { data: null, error: null }
-        return makeChainable(response)
+        return makeChainable(table, response)
     })
 }
 

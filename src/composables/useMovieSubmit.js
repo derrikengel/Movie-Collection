@@ -3,7 +3,7 @@ import { useRouter } from 'vue-router'
 import { supabase } from '@/lib/supabase'
 import { useMoviesStore } from '@/stores/movies'
 import { useToastStore } from '@/stores/toast'
-import { releaseYear, generateSlug } from '@/lib/movies'
+import { buildMovieRow } from '@/lib/movies'
 
 export function useMovieSubmit(form, isEditMode, getRouteSlug) {
     const submitting = ref(false)
@@ -13,16 +13,6 @@ export function useMovieSubmit(form, isEditMode, getRouteSlug) {
     const router = useRouter()
     const moviesStore = useMoviesStore()
     const toast = useToastStore()
-
-    function generateSearchKeywords(title) {
-        let kw = title.toLowerCase()
-        kw = kw.replace(/[:.,'"\-]/g, ' ')
-        kw = kw.replace(/&/g, 'and')
-        kw = kw.replace(/\bvs\.?\b/g, 'vs versus')
-        kw = kw.replace(/\bthe\b|\ba\b|\ban\b/g, '')
-        kw = kw.replace(/\s+/g, ' ').trim()
-        return kw
-    }
 
     async function handleSubmit() {
         submitError.value = ''
@@ -56,33 +46,11 @@ export function useMovieSubmit(form, isEditMode, getRouteSlug) {
         submitting.value = true
 
         try {
-            const slug = generateSlug(form.title, releaseYear(form.release_date))
-            const search_keywords = form.search_keywords.length
-                ? form.search_keywords.join(' ')
-                : generateSearchKeywords(form.title)
-            const movieData = {
-                tmdb_id: form.tmdb_id,
-                title: form.title,
-                slug,
-                search_keywords,
-                release_date: form.release_date || null,
-                runtime_minutes: form.runtime_minutes || null,
-                mpaa_rating: form.mpaa_rating || null,
-                disc_format: form.disc_format || null,
-                tmdb_rating: form.tmdb_rating || null,
-                description: form.description || null,
-                poster_path: form.poster_path || null,
-                backdrop_path: form.backdrop_path || null,
-                trailer_youtube_id: form.trailer_youtube_id || null,
-                cast_members: form.cast_members.length
-                    ? form.cast_members.map(({ _key, ...m }) => m)
-                    : null,
-                genres: form.genres,
-                notes: form.notes || null,
-                tmdb_collection_id: form.tmdb_collection_id || null,
-                tmdb_collection_name: form.tmdb_collection_name || null,
-                acquired_at: new Date(form.acquired_at).toISOString(),
-            }
+            const movieData = buildMovieRow(form, {
+                isEdit: isEditMode.value,
+                now: new Date().toISOString(),
+            })
+            const { slug } = movieData
 
             let movieId
 

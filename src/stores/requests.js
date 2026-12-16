@@ -66,6 +66,7 @@ export const useRequestsStore = defineStore('requests', () => {
         }
 
         const slug = generateSlug(tmdbData.title, releaseYear(tmdbData.release_date))
+        const now = new Date().toISOString()
         const { data: newRequest, error: reqError } = await supabase
             .from('movie_requests')
             .insert({
@@ -82,6 +83,8 @@ export const useRequestsStore = defineStore('requests', () => {
                 backdrop_path: tmdbData.backdrop_path || null,
                 trailer_youtube_id: tmdbData.trailer_youtube_id || null,
                 cast_members: tmdbData.cast_members?.length ? tmdbData.cast_members : null,
+                tmdb_refreshed_at: now,
+                tmdb_refresh_attempted_at: now,
             })
             .select()
             .single()

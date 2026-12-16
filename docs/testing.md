@@ -41,6 +41,8 @@ it('...', async () => {
   `queueResponse(table, response)` answers the next `.from(table)` call; several calls to the same
   table take queued responses in order. `src/stores/__tests__/auth.spec.js` is the reference example,
   including `vi.stubEnv` for `import.meta.env` values.
+  `insertedInto(table)` returns the payloads passed to `.from(table).insert(...)`, in call order, so a
+  test can assert on what was written (see `src/stores/__tests__/requests.spec.js`).
 
 ## Edge Function tests (Deno)
 
