@@ -34,6 +34,7 @@ A mobile-first PWA for browsing, searching, and filtering a household movie coll
 | PWA tooling | vite-plugin-pwa (`injectManifest` strategy, custom `src/sw.js` with Workbox precache + Web Push) |
 | YouTube player | @vue-youtube/core (muted autoplay background video) |
 | Hosting | Cloudflare Pages |
+| Testing | Vitest (unit), Playwright (E2E), Deno test (Edge Functions). See `docs/testing.md` |
 
 ---
 
@@ -152,6 +153,8 @@ src/
 │   ├── requests.js             # movie_requests + request_wants: addRequest, toggleWant, removeRequest
 │   ├── toast.js                # toast queue (max 3 visible, auto-dismiss after 3s)
 │   └── userMovies.js           # user list store: optimistic upserts + rollback
+├── test/
+│   └── mockSupabase.js         # shared Supabase client mock for unit tests (queueResponse)
 └── views/
     ├── ActorView.vue           # filmography page for :actorSlug (public)
     ├── HomeView.vue            # main browse/search/filter page
@@ -168,6 +171,11 @@ src/
         ├── WatchedView.vue
         └── WatchlistView.vue
 ```
+
+Tests sit outside this tree as well: unit tests in `__tests__/` folders next to the code they cover
+(e.g. `src/lib/__tests__/movies.spec.js`), Playwright specs in `e2e/` (signed-in flows in
+`e2e/authenticated/`), and Edge Function tests as `*.test.ts` beside each function. Runbook:
+`docs/testing.md`.
 
 ---
 
@@ -234,6 +242,13 @@ VITE_SUPABASE_URL
 VITE_SUPABASE_PUBLISHABLE_KEY
 VITE_TMDB_TOKEN
 VITE_VAPID_PUBLIC_KEY
+VITE_TEST_PROFILE_ID    # the Test Account's profiles.id, hidden from other users (CONTEXT.md, Accounts)
+```
+
+### E2E only (local `.env`, never in Cloudflare or the repo)
+```
+E2E_TEST_EMAIL
+E2E_TEST_PASSWORD
 ```
 
 ### Supabase Edge Functions only (set via `supabase secrets`, not client-visible)
@@ -282,6 +297,10 @@ Both use VAPID Web Push (`web-push` library) against rows in `push_subscriptions
 - **`notify-request-activity`** — triggered by a DB webhook on `request_wants` INSERT. Sends only to the hardcoded `MY_USER_ID` recipient, skips self-triggered notifications, and distinguishes "New Request" vs "Request Update" (someone joined an existing want).
 
 See `_work/shipped/push-notifications/discovery.md` for the design rationale.
+
+Testable logic goes in a plain sibling module (e.g. `notify-request-activity/message.ts`) that
+`index.ts` imports, with a `*.test.ts` beside it, because `index.ts` reads secrets and calls
+`Deno.serve` as soon as it loads. Changing a function in the repo does not deploy it.
 
 ---
 
@@ -332,6 +351,8 @@ See `_work/shipped/push-notifications/discovery.md` for the design rationale.
 - ✅ StyleGuideView (color palette reference for admins)
 - ✅ PWA manifest + custom service worker (`vite-plugin-pwa` injectManifest + `src/sw.js`, installable)
 - ✅ Push notifications (Supabase Edge Functions + VAPID) — new movie added, request fulfilled, request activity
+- ✅ Test harness: Vitest, Playwright with a signed-in Test Account, Deno tests for Edge Functions
+  (`docs/testing.md`). Coverage is thin so far: one example per layer
 
 ## What's Not Built Yet
 - ⬜ Loading states, error handling, empty states (polish pass)

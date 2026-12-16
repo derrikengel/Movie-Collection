@@ -11,8 +11,17 @@ No CI and no git hooks. Cloudflare Pages runs the build on push.
 
 ## Tests
 
-None on `master`. No test runner is installed and `package.json` has no test script.
+Runbook: `docs/testing.md`. Verified 2026-12-16 on Windows (PowerShell):
 
-A Vitest unit-test setup (stores, lib, Supabase mock) and Playwright E2E setup exist in git stash
-`stash@{0}` ("tests setup"), not applied. Empty leftover directories remain in `e2e/`. Once that lands,
-record the verified commands here.
+| Command | Runs | Result |
+|---|---|---|
+| `npm test` | Vitest unit tests, `src/**/__tests__/*.spec.js` | 9 passed |
+| `npm run test:functions` | Deno tests, `supabase/functions/**/*.test.ts` | 4 passed |
+| `npm run test:e2e` | Playwright against `npm run dev` and production Supabase | 5 passed, 1 fixme |
+
+Signed-in E2E needs `E2E_TEST_EMAIL` / `E2E_TEST_PASSWORD` in local `.env`. The admin E2E test is
+`fixme` until the Test Account's `profiles.is_admin` is set to true. First run on a new machine:
+`npx playwright install chromium`.
+
+The older suite in `stash@{0}` ("tests setup", July 2026) is still unapplied. Restore files from it one
+at a time and check each against current code.

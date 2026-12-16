@@ -62,6 +62,16 @@ npm run dev
 npm run build
 ```
 
+### Run Tests
+
+```sh
+npm test                 # unit tests (Vitest)
+npm run test:functions   # Edge Function tests (Deno)
+npm run test:e2e         # end-to-end tests (Playwright)
+```
+
+Setup, the Test Account, and conventions are in [docs/testing.md](./docs/testing.md).
+
 ## Documentation
 
 Project architecture, conventions, and agent-facing context live in [CLAUDE.md](./CLAUDE.md).

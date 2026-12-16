@@ -1,5 +1,5 @@
 import { fileURLToPath, URL } from 'node:url'
-import { defineConfig } from 'vite'
+import { configDefaults, defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -66,6 +66,17 @@ export default defineConfig({
     resolve: {
         alias: {
             '@': fileURLToPath(new URL('./src', import.meta.url))
+        },
+    },
+    // Vitest: unit tests only. Playwright owns e2e/, Deno owns supabase/functions/ (docs/testing.md).
+    test: {
+        environment: 'node',
+        exclude: [...configDefaults.exclude, 'e2e/**', 'supabase/**'],
+        // Point the Supabase client at a dead address so a unit test that forgets to mock
+        // @/lib/supabase fails loudly instead of reading or writing the production database.
+        env: {
+            VITE_SUPABASE_URL: 'http://127.0.0.1:9',
+            VITE_SUPABASE_PUBLISHABLE_KEY: 'test-key',
         },
     },
 })

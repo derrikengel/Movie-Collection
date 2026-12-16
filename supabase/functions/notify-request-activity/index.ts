@@ -1,4 +1,5 @@
 import webpush from 'npm:web-push@3'
+import { buildRequestNotification } from './message.ts'
 
 const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY')!
 const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY')!
@@ -50,31 +51,10 @@ Deno.serve(async (req) => {
             return new Response('No request', { status: 200 })
         }
 
-        const isNewRequest = (wants?.length ?? 0) <= 1
         const requesterName = actor?.[0]?.display_name ?? 'Someone'
-        const year = requestData.release_date ? new Date(requestData.release_date).getFullYear() : null
-        const titleWithYear = year ? `${requestData.title} (${year})` : requestData.title
-
-        const title = isNewRequest ? 'New Request' : 'Request Update'
-        const body = isNewRequest
-            ? `${requesterName} requested ${titleWithYear}`
-            : `${requesterName} also wants ${titleWithYear}`
-
-        const posterUrl = requestData.poster_path
-            ? `https://image.tmdb.org/t/p/w300${requestData.poster_path}`
-            : null
-        const backdropUrl = requestData.backdrop_path
-            ? `https://image.tmdb.org/t/p/w1280${requestData.backdrop_path}`
-            : null
-
-        const notificationPayload = JSON.stringify({
-            title,
-            body,
-            icon: posterUrl ?? undefined,
-            badge: 'https://movies.derrikengel.com/notification-badge.png',
-            image: backdropUrl ?? posterUrl ?? undefined,
-            data: { url: `/requests/${requestData.slug}` },
-        })
+        const notificationPayload = JSON.stringify(
+            buildRequestNotification(requestData, wants?.length ?? 0, requesterName)
+        )
 
         await Promise.all(
             subscriptions.map(async (row: { id: string; subscription: PushSubscription }) => {

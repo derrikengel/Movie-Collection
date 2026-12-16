@@ -35,6 +35,13 @@ coverage
 # Vitest
 __screenshots__/
 
+# Playwright (e2e/.auth holds the Test Account's live session tokens)
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/e2e/.auth/
+
 # Vite
 *.timestamp-*-*.mjs
 .vite/

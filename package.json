@@ -6,7 +6,13 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "preview": "vite preview"
+        "preview": "vite preview",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "test:functions": "deno test --node-modules-dir=none supabase/functions",
+        "test:e2e": "playwright test",
+        "test:e2e:ui": "playwright test --ui",
+        "test:all": "npm test && npm run test:functions && npm run test:e2e"
     },
     "dependencies": {
         "@supabase/supabase-js": "^2.98.0",
@@ -18,9 +24,13 @@
         "vue-router": "^5.0.3"
     },
     "devDependencies": {
+        "@playwright/test": "^1.66.0",
         "@vitejs/plugin-vue": "^6.0.4",
+        "deno": "^2.9.9",
+        "jsdom": "^29.1.1",
         "vite": "^7.3.1",
-        "vite-plugin-vue-devtools": "^8.0.6"
+        "vite-plugin-vue-devtools": "^8.0.6",
+        "vitest": "^5.1.2"
     },
     "engines": {
         "node": "^20.19.0 || >=22.12.0"
