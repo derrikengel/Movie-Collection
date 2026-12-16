@@ -81,8 +81,8 @@ VITE_TEST_PROFILE_ID=  # its profiles.id, which hides it from other users
 
 - `VITE_TEST_PROFILE_ID` is also needed in the Cloudflare Pages environment, or production shows the
   Test Account to the household.
-- The Test Account is meant to have `is_admin = true` so admin flows can be tested. Until it does,
-  `e2e/authenticated/admin-access.spec.js` is marked `test.fixme` and is reported as skipped.
+- The Test Account has `is_admin = true`, so admin flows can be tested as it. If the admin test starts
+  getting sent home from `/admin/add`, check that flag first.
 - `e2e/.auth/test-account.json` holds a live session token. It is git-ignored; delete it to force a
   fresh sign-in.
 

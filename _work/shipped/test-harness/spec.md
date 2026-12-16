@@ -48,7 +48,10 @@ Supabase mock, router-guard spec) was reused. Its backfilled tests were not, and
 - `docs/testing.md` covers running each layer and the Test Account setup; CLAUDE.md, CONTEXT.md and
   `.agents/config/stack.md` match the result.
 
-## Open Questions
+## Resolved During the Work
 
-- The Test Account's `profiles.is_admin` is `false`, contradicting CONTEXT.md. The admin E2E test is
-  `test.fixme` until the owner decides to set it to `true`.
+- The Test Account's `profiles.is_admin` was `false`, contradicting CONTEXT.md. The owner approved
+  setting it to `true` (2026-12-16), and the admin E2E test now runs.
+- Two latent bugs whose fixes sat unapplied in the stash were filed on the Notion board rather than
+  fixed here: missing-image crash in `tmdb.js` URL helpers, and the minimum runtime filter hiding
+  movies with no runtime.
