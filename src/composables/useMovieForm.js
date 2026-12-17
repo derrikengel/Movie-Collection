@@ -31,6 +31,7 @@ export function useMovieForm() {
         mpaa_rating: '',
         disc_format: '',
         tmdb_rating: '',
+        tmdb_refreshed_at: null,
         description: '',
         trailer_youtube_id: '',
         poster_path: '',
@@ -73,6 +74,7 @@ export function useMovieForm() {
         form.mpaa_rating = movie.mpaa_rating ?? ''
         form.disc_format = movie.disc_format ?? ''
         form.tmdb_rating = movie.tmdb_rating
+        form.tmdb_refreshed_at = movie.tmdb_refreshed_at ?? null
         form.description = movie.description ?? ''
         form.trailer_youtube_id = movie.trailer_youtube_id ?? ''
         form.poster_path = movie.poster_path ?? ''
@@ -101,21 +103,6 @@ export function useMovieForm() {
 
     function setCastMembers(members) {
         form.cast_members = members.map(m => ({ ...m, _key: ++_nextKey }))
-    }
-
-    function addCastMember() {
-        form.cast_members.push({ name: '', character: '', profile_path: '', _key: ++_nextKey })
-    }
-
-    function removeCastMember(i) {
-        form.cast_members.splice(i, 1)
-    }
-
-    function moveCastMember(i, dir) {
-        const j = i + dir
-        if (j < 0 || j >= form.cast_members.length) return
-        const [member] = form.cast_members.splice(i, 1)
-        form.cast_members.splice(j, 0, member)
     }
 
     function addGenre() {
@@ -193,9 +180,6 @@ export function useMovieForm() {
         trailerSearchUrl,
         populateFromMovie,
         setCastMembers,
-        addCastMember,
-        removeCastMember,
-        moveCastMember,
         addGenre,
         removeGenre,
         addKeyword,

@@ -241,9 +241,11 @@
                             </p>
                         </div>
                         <div :class="s.field">
-                            <label for="tmdb-rating" :class="s.fieldLabel">TMDB Rating</label>
-                            <input id="tmdb-rating" v-model="form.tmdb_rating" type="number" step="0.1" min="0" max="10"
-                                :class="[s.input, s.mutedPlaceholder]" placeholder="e.g. 7.2" />
+                            <label for="tmdb-rating" :class="s.fieldLabel">
+                                TMDB Rating
+                                <span v-if="isEditMode">({{ refreshedLabel }})</span>
+                            </label>
+                            <input id="tmdb-rating" v-model="form.tmdb_rating" type="text" :class="s.input" readonly />
                         </div>
                     </div>
 
@@ -369,70 +371,6 @@
                         </div>
                     </div>
 
-                    <!-- Cast Members -->
-                    <div>
-                        <span id="cast" :class="s.fieldLabel">Cast</span>
-
-                        <TransitionGroup v-if="form.cast_members.length" tag="div" :class="s.castList"
-                            :move-class="s.castMove" aria-labelledby="cast">
-                            <div v-for="(member, i) in form.cast_members" :key="member._key" :class="s.castMember">
-                                <div :class="s.castPhoto">
-                                    <img v-if="member.profile_path" :src="profileUrl(member.profile_path)"
-                                        :alt="member.name" :class="s.castThumb" />
-                                    <div v-else :class="s.silhouette" v-html="silhouette" />
-                                </div>
-
-                                <div :class="s.castContent">
-                                    <div :class="s.castField">
-                                        <label :for="`cast-name-${i}`" :class="s.fieldLabel">
-                                            Actor
-                                            <span :class="s.required">*</span>
-                                        </label>
-                                        <input :id="`cast-name-${i}`" v-model="member.name" type="text"
-                                            :class="s.castInput" placeholder="Actor's name" />
-                                    </div>
-                                    <div :class="s.castField">
-                                        <label :for="`cast-character-${i}`" :class="s.fieldLabel">Character</label>
-                                        <input :id="`cast-character-${i}`" v-model="member.character" type="text"
-                                            :class="s.castInput" placeholder="Character name" />
-                                    </div>
-                                    <div :class="s.castField">
-                                        <label :for="`cast-photo-${i}`" :class="s.fieldLabel">Photo</label>
-                                        <input :id="`cast-photo-${i}`" v-model="member.profile_path" type="text"
-                                            :class="s.castInput" placeholder="TMDB Path or URL" />
-                                    </div>
-
-                                    <div :class="s.castUtilities">
-                                        <button type="button" :class="[s.utilityLink, s.castMoveUp]" :disabled="i === 0"
-                                            @click="moveCastMember(i, -1)">
-                                            <span :class="s.utilityLinkIcon" v-html="arrowUpIcon" />
-                                            Move Up
-                                        </button>
-
-                                        <button type="button" :class="[s.utilityLink, s.castMoveDown]"
-                                            :disabled="i === form.cast_members.length - 1"
-                                            @click="moveCastMember(i, 1)">
-                                            <span :class="s.utilityLinkIcon" v-html="arrowDownIcon" />
-                                            Move Down
-                                        </button>
-
-                                        <button type="button" :class="[s.utilityLink, s.removeBtn]"
-                                            @click="removeCastMember(i)">
-                                            <span :class="s.utilityLinkIcon" v-html="trashIcon" />
-                                            Remove
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </TransitionGroup>
-
-                        <button type="button" :class="s.btnSecondary" @click="addCastMember"
-                            v-if="form.cast_members.length < 10">
-                            <span :class="s.btnIcon" v-html="plusIcon" />
-                            Add Cast Member
-                        </button>
-                    </div>
-
                     <!-- Date Acquired -->
                     <div :class="s.field">
                         <label for="acquired-at" :class="s.fieldLabel">Date Acquired <span
@@ -486,7 +424,7 @@
     import { useMoviesStore } from '@/stores/movies'
     import { serviceIcons } from '@/lib/icons'
     import { usePageTitle } from '@/composables/usePageTitle'
-    import { posterUrl, backdropUrl, profileUrl } from '@/lib/tmdb'
+    import { posterUrl, backdropUrl } from '@/lib/tmdb'
     import { releaseYear } from '@/lib/movies'
     import { useTmdbSearch } from '@/composables/useTmdbSearch'
     import { useMovieForm, genreSuggestions, discOptions, serviceOptions } from '@/composables/useMovieForm'
@@ -499,10 +437,6 @@
     import chevronDownIcon from '@/assets/icons/chevron-down.svg?raw'
     import xIcon from '@/assets/icons/x-mark.svg?raw'
     import eyeIcon from '@/assets/icons/eye.svg?raw'
-    import trashIcon from '@/assets/icons/trash.svg?raw'
-    import arrowUpIcon from '@/assets/icons/arrow-up.svg?raw'
-    import arrowDownIcon from '@/assets/icons/arrow-down.svg?raw'
-    import silhouette from '@/assets/icons/user.svg?raw'
     import { useRequestsStore } from '@/stores/requests'
     import { useAuthStore } from '@/stores/auth'
 
@@ -521,7 +455,15 @@
     const formSnapshot = ref(null)
 
     const { tmdbQuery, tmdbResults, tmdbSearching, tmdbSearched, searchTmdb, selectTmdb: _selectTmdb, resetTmdb: _resetTmdb } = useTmdbSearch()
-    const { form, genreInput, keywordInput, trailerSearchUrl, populateFromMovie, setCastMembers, addCastMember, removeCastMember, moveCastMember, addGenre, removeGenre, addKeyword, removeKeyword, setCollection, clearCollection, createCollection, getService, isServiceActive, serviceSearchUrl, servicePlaceholderUrl } = useMovieForm()
+    const { form, genreInput, keywordInput, trailerSearchUrl, populateFromMovie, setCastMembers, addGenre, removeGenre, addKeyword, removeKeyword, setCollection, clearCollection, createCollection, getService, isServiceActive, serviceSearchUrl, servicePlaceholderUrl } = useMovieForm()
+
+    // The monthly TMDB refresh owns cast and rating once a movie exists, so the rating is read-only
+    // here and the edit page says when the refresh last ran.
+    const refreshedLabel = computed(() => {
+        const refreshed = new Date(form.tmdb_refreshed_at ?? NaN)
+        if (Number.isNaN(refreshed.getTime())) return 'Not refreshed yet'
+        return `Refreshed ${refreshed.toLocaleDateString('en-US', { dateStyle: 'medium' })}`
+    })
 
     const runtimeHours = ref(0)
     const runtimeMinutes = ref(0)
@@ -1338,6 +1280,11 @@
         opacity: 0.5;
     }
 
+    .input[readonly] {
+        background: oklch(from var(--color-frosted-input) l c h / 0.2);
+        cursor: default;
+    }
+
     .textarea {
         font-family: inherit;
         line-height: var(--leading-normal);
@@ -1712,225 +1659,6 @@
                 color: var(--yellow-50);
             }
         }
-    }
-
-    /* Cast editor */
-    .castList {
-        display: flex;
-        flex-direction: column;
-        gap: var(--size-1);
-        margin-top: var(--size-2);
-    }
-
-    .castMove {
-        transition: transform var(--transition-slow);
-    }
-
-    .castList+.btnSecondary {
-        margin-top: var(--size-2);
-    }
-
-    .castMember {
-        background: var(--color-frosted-input);
-        border-radius: var(--radius-lg);
-        display: flex;
-        flex-direction: column;
-        gap: var(--size-4);
-        padding: var(--size-3);
-
-        @media (min-width: 30rem) {
-            align-items: start;
-            flex-direction: row;
-            padding: var(--size-4);
-        }
-
-        @media (min-width: 40rem) {
-            gap: var(--size-5);
-            padding: var(--size-5);
-        }
-    }
-
-    .castPhoto {
-        background-color: var(--blue-700);
-        border-radius: var(--radius-lg);
-        box-shadow: var(--shadow-xl);
-        display: block;
-        flex-shrink: 0;
-        overflow: hidden;
-        width: 4.5rem;
-
-        img {
-            aspect-ratio: 3 / 4;
-            object-fit: cover;
-            object-position: 0 25%;
-            width: 100%;
-        }
-    }
-
-    .silhouette {
-        aspect-ratio: 3 / 4;
-        align-items: center;
-        color: var(--blue-800);
-        display: flex;
-        font-size: var(--text-6xl);
-        justify-content: center;
-    }
-
-    .castContent {
-        @media (min-width: 30rem) {
-            flex: 1;
-            margin-top: calc(var(--size-2) * -1);
-        }
-    }
-
-    .castField {
-        border-bottom: 1px solid var(--blue-800);
-        display: flex;
-        flex-direction: column;
-        transition: border-color var(--transition-fast);
-
-        &:focus-within .fieldLabel {
-            color: var(--blue-50);
-        }
-
-        &:has(.castInput:focus) {
-            border-color: var(--blue-600);
-        }
-
-        @media (min-width: 30rem) {
-            align-items: center;
-            flex-direction: row;
-        }
-
-        .fieldLabel {
-            font-size: var(--text-2xs);
-
-            @media (min-width: 30rem) {
-                flex: 0 0 14ch;
-            }
-        }
-    }
-
-    .castField+.castField {
-        margin-top: var(--size-2);
-
-        @media (min-width: 30rem) {
-            margin-top: 0;
-        }
-    }
-
-    .castInput {
-        appearance: auto;
-        background: none;
-        border: none;
-        color: var(--blue-50);
-        font-size: var(--text-sm);
-        outline: none;
-        padding: var(--size-2) 0;
-
-        @media (min-width: 30rem) {
-            flex: 1;
-            padding-block: var(--size-3);
-        }
-    }
-
-    .castInput::placeholder {
-        color: var(--blue-700);
-    }
-
-    .castUtilities {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--size-4) var(--size-6);
-        margin-top: var(--size-4);
-    }
-
-    .utilityLink {
-        align-items: center;
-        background: transparent;
-        border: none;
-        color: var(--yellow-400);
-        cursor: pointer;
-        display: flex;
-        font-size: var(--text-2xs);
-        font-weight: var(--font-weight-bold);
-        gap: var(--size-1);
-        line-height: var(--leading-tighter);
-        letter-spacing: var(--tracking-widest);
-        text-transform: uppercase;
-        transition: color var(--transition-fast);
-
-        @media (hover:hover) and (pointer: fine) {
-            &:not(:disabled):hover {
-                color: var(--yellow-300);
-            }
-        }
-
-        &:disabled {
-            cursor: default;
-            opacity: 0.5;
-        }
-    }
-
-    .castMoveDown {
-        margin-right: auto;
-    }
-
-    .removeBtn {
-        color: var(--red-400);
-
-        @media (hover:hover) and (pointer: fine) {
-            &:not(:disabled):hover {
-                color: var(--red-300);
-            }
-        }
-    }
-
-    .utilityLinkIcon {
-        align-items: center;
-        display: flex;
-        font-size: var(--text-xs);
-    }
-
-    .btnSecondary {
-        align-items: center;
-        background: var(--blue-300);
-        border-radius: var(--radius-full);
-        color: var(--blue-800);
-        display: flex;
-        font-weight: var(--font-weight-bold);
-        font-size: var(--text-2xs);
-        gap: var(--size-2);
-        justify-content: center;
-        letter-spacing: var(--tracking-widest);
-        line-height: var(--leading-tighter);
-        padding: var(--size-4) var(--size-5);
-        text-transform: uppercase;
-        transition: background var(--transition-fast), color var(--transition-fast);
-        width: 100%;
-
-        @media (hover: hover) and (pointer: fine) {
-            &:not(:disabled):hover {
-                background: var(--blue-400);
-                color: var(--blue-900);
-            }
-        }
-
-        &:disabled {
-            background: var(--blue-700);
-            color: var(--blue-500);
-            cursor: not-allowed;
-            opacity: 0.5;
-        }
-    }
-
-    .btnIcon {
-        align-items: center;
-        display: flex;
-    }
-
-    .fieldLabel+.btnSecondary {
-        margin-top: var(--size-2);
     }
 
     /* Collection */
