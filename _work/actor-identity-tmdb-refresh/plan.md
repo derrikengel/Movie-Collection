@@ -332,7 +332,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 > from `batchSizeFor` (or the body's `batchSize`, capped at 50); fetch the `size` oldest due
 > candidates from `movies` and from `movie_requests` (`tmdb_id=not.is.null`,
 > `or=(tmdb_refresh_attempted_at.is.null,tmdb_refresh_attempted_at.lt.<now − 30 days>)`,
-> `order=tmdb_refresh_attempted_at.asc.nullsfirst`, `limit=size`); `pickBatch`; for each item, one
+> `order=tmdb_refresh_attempted_at.asc.nullsfirst,id.asc`, `limit=size`); `pickBatch`; for each item, one
 > TMDB call `GET https://api.themoviedb.org/3/movie/{tmdb_id}?append_to_response=credits` with
 > `Authorization: Bearer ${TMDB_TOKEN}`; `evaluateRefresh`; on `rate-limited` stop; otherwise PATCH
 > `?id=eq.<id>` with the patch (never insert); finally update the run row with counts, failures,
