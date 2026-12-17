@@ -1,4 +1,4 @@
-import { isServiceRoleCaller } from './auth.ts'
+import { admitCaller, readSecretKey } from './auth.ts'
 import { evaluateRefresh, type RefreshResult, type TmdbResponse } from './refresh.ts'
 import {
     batchSizeFor,
@@ -10,7 +10,8 @@ import {
 } from './queue.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')
-const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+// The new-style secret key (sb_secret_…); the legacy SUPABASE_SERVICE_ROLE_KEY is being retired.
+const SUPABASE_SECRET_KEY = readSecretKey(Deno.env.get('SUPABASE_SECRET_KEYS'))
 const TMDB_TOKEN = Deno.env.get('TMDB_TOKEN')
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -36,9 +37,9 @@ const truncate = (text: string) => text.length > MAX_REASON_LENGTH
     : text
 
 async function rest(path: string, method = 'GET', body?: unknown, prefer?: string): Promise<Response> {
+    // `apikey` only, never `Authorization` (see auth.ts).
     const headers: Record<string, string> = {
-        'apikey': SUPABASE_SERVICE_ROLE_KEY!,
-        'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        'apikey': SUPABASE_SECRET_KEY!,
         'Content-Type': 'application/json',
     }
     if (prefer) headers['Prefer'] = prefer
@@ -114,14 +115,14 @@ async function requestedBatchSize(req: Request): Promise<number | null> {
 }
 
 Deno.serve(async (req) => {
-    if (!isServiceRoleCaller(req.headers.get('Authorization'))) {
-        return Response.json({ error: 'unauthorized' }, { status: 401 })
-    }
-
-    const missing = Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, TMDB_TOKEN })
+    const missing = Object.entries({ SUPABASE_URL, SUPABASE_SECRET_KEY, TMDB_TOKEN })
         .filter(([, value]) => !value)
         .map(([name]) => name)
-    if (missing.length > 0) {
+    const admission = admitCaller(req.headers.get('apikey'), SUPABASE_SECRET_KEY, missing)
+    if (admission === 'unauthorized') {
+        return Response.json({ error: 'unauthorized' }, { status: 401 })
+    }
+    if (admission === 'misconfigured') {
         console.error('tmdb-refresh: missing secrets', { missing })
         return Response.json({ error: 'misconfigured' }, { status: 500 })
     }

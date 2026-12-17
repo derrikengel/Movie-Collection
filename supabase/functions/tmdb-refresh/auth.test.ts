@@ -1,41 +1,53 @@
 import { assertEquals } from 'jsr:@std/assert@1'
-import { isServiceRoleCaller } from './auth.ts'
+import { admitCaller, isSecretKeyCaller, readSecretKey } from './auth.ts'
 
-// Unsigned test tokens: the gateway (verify_jwt) checks the signature before the function runs,
-// so the function only reads the role claim. Payloads are base64url of the JSON shown.
-const token = (payload: object) => {
-    const encode = (value: object) => btoa(JSON.stringify(value))
-        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-    return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}.signature`
-}
+// Shaped like Supabase's SUPABASE_SECRET_KEYS: a JSON object of secret keys keyed by name.
+const secretKeys = JSON.stringify({ default: 'sb_secret_abc123', billing: 'sb_secret_zzz999' })
 
-Deno.test('a service-role bearer token may trigger a run', () => {
-    const header = `Bearer ${token({ iss: 'supabase', role: 'service_role' })}`
-
-    assertEquals(isServiceRoleCaller(header), true)
+Deno.test('the default secret key is read from the SUPABASE_SECRET_KEYS object', () => {
+    assertEquals(readSecretKey(secretKeys), 'sb_secret_abc123')
 })
 
-Deno.test('the public anon key may not trigger a run', () => {
-    const header = `Bearer ${token({ iss: 'supabase', role: 'anon' })}`
-
-    assertEquals(isServiceRoleCaller(header), false)
+Deno.test('a missing, malformed or default-less SUPABASE_SECRET_KEYS gives no key', () => {
+    assertEquals(readSecretKey(undefined), null)
+    assertEquals(readSecretKey('not json'), null)
+    assertEquals(readSecretKey(JSON.stringify({ billing: 'sb_secret_zzz999' })), null)
 })
 
-Deno.test('a signed-in user may not trigger a run', () => {
-    const header = `Bearer ${token({ sub: 'user-1', role: 'authenticated' })}`
-
-    assertEquals(isServiceRoleCaller(header), false)
+Deno.test('a caller sending the project\'s secret key may trigger a run', () => {
+    assertEquals(isSecretKeyCaller('sb_secret_abc123', 'sb_secret_abc123'), true)
 })
 
-Deno.test('a missing or malformed Authorization header may not trigger a run', () => {
-    assertEquals(isServiceRoleCaller(null), false)
-    assertEquals(isServiceRoleCaller('Bearer not-a-jwt'), false)
-    assertEquals(isServiceRoleCaller('Basic abc'), false)
+Deno.test('the public publishable key may not trigger a run', () => {
+    assertEquals(isSecretKeyCaller('sb_publishable_test', 'sb_secret_abc123'), false)
 })
 
-Deno.test('a payload with characters that differ in base64url still decodes (role read correctly)', () => {
-    // '~~~' encodes to '?' / '>' bytes in base64, so the url-safe alphabet is exercised.
-    const header = `Bearer ${token({ note: '~~~???>>>', role: 'service_role' })}`
+Deno.test('a different secret key, or one off by its last character, may not trigger a run', () => {
+    assertEquals(isSecretKeyCaller('sb_secret_zzz999', 'sb_secret_abc123'), false)
+    assertEquals(isSecretKeyCaller('sb_secret_abc124', 'sb_secret_abc123'), false)
+    assertEquals(isSecretKeyCaller('sb_secret_abc12', 'sb_secret_abc123'), false)
+})
 
-    assertEquals(isServiceRoleCaller(header), true)
+Deno.test('no apikey header, or no configured secret key, never lets a caller in', () => {
+    assertEquals(isSecretKeyCaller(null, 'sb_secret_abc123'), false)
+    assertEquals(isSecretKeyCaller('', ''), false)
+    assertEquals(isSecretKeyCaller('sb_secret_abc123', null), false)
+})
+
+Deno.test('a caller without the key is turned away even when another secret is missing', () => {
+    assertEquals(admitCaller('sb_publishable_test', 'sb_secret_abc123', ['TMDB_TOKEN']), 'unauthorized')
+    assertEquals(admitCaller(null, 'sb_secret_abc123', []), 'unauthorized')
+})
+
+Deno.test('a missing secret key reports the function as misconfigured, since no caller could get in', () => {
+    assertEquals(admitCaller('sb_secret_abc123', null, ['SUPABASE_SECRET_KEY']), 'misconfigured')
+    assertEquals(admitCaller(null, null, ['SUPABASE_SECRET_KEY']), 'misconfigured')
+})
+
+Deno.test('the key holder learns of any other missing secret', () => {
+    assertEquals(admitCaller('sb_secret_abc123', 'sb_secret_abc123', ['TMDB_TOKEN']), 'misconfigured')
+})
+
+Deno.test('the key holder is let in when nothing is missing', () => {
+    assertEquals(admitCaller('sb_secret_abc123', 'sb_secret_abc123', []), 'allowed')
 })
