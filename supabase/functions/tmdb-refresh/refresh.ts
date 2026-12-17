@@ -24,7 +24,7 @@ export interface RefreshPatch {
 }
 
 export interface RefreshResult {
-    outcome: 'changed' | 'unchanged' | 'failed' | 'rate-limited'
+    outcome: 'changed' | 'unchanged' | 'failed' | 'rate-limited' | 'unauthorized'
     patch?: RefreshPatch
     reason?: string
 }
@@ -59,6 +59,12 @@ const sameCast = (a: CastMember[], b: CastMember[]) => a.length === b.length && 
 export function evaluateRefresh(item: RefreshItem, response: TmdbResponse, now: string): RefreshResult {
     if (response.status === 429) {
         return { outcome: 'rate-limited' }
+    }
+
+    // A refused token is a setup fault, not this item's: stop the run so nothing is stamped and
+    // pushed back a month while the token is wrong.
+    if (response.status === 401 || response.status === 403) {
+        return { outcome: 'unauthorized', reason: `TMDB ${response.status}` }
     }
 
     if (response.status < 200 || response.status > 299) {

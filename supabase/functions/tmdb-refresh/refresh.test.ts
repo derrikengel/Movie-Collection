@@ -218,3 +218,27 @@ Deno.test('a rate-limited item is left untouched so it keeps its place in the qu
     assertEquals(result.outcome, 'rate-limited')
     assertEquals(result.patch, undefined)
 })
+
+Deno.test('TMDB refusing the token (401) stops the run and leaves the item untouched', () => {
+    const result = evaluateRefresh(
+        { cast_members: storedCast, tmdb_rating: 7.1 },
+        { status: 401, body: { success: false, status_code: 7 } },
+        now,
+    )
+
+    assertEquals(result.outcome, 'unauthorized')
+    assertEquals(result.patch, undefined)
+    assertEquals(result.reason, 'TMDB 401')
+})
+
+Deno.test('TMDB forbidding the request (403) stops the run the same way', () => {
+    const result = evaluateRefresh(
+        { cast_members: storedCast, tmdb_rating: 7.1 },
+        { status: 403, body: null },
+        now,
+    )
+
+    assertEquals(result.outcome, 'unauthorized')
+    assertEquals(result.patch, undefined)
+    assertEquals(result.reason, 'TMDB 403')
+})

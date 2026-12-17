@@ -13,7 +13,7 @@ export function batchSizeFor(eligibleCount: number): { size: number, capped: boo
 }
 
 export interface Candidate {
-    id: number
+    id: string
     tmdb_id: number | null
     title: string
     tmdb_refresh_attempted_at: string | null
@@ -47,7 +47,9 @@ function longestWaitingFirst(a: QueueItem<Candidate>, b: QueueItem<Candidate>): 
     const bAttempt = lastAttempt(b)
     if (aAttempt !== bAttempt) return aAttempt < bAttempt ? -1 : 1
     if (a.kind !== b.kind) return a.kind < b.kind ? -1 : 1
-    return a.id - b.id
+    // Ids are uuids, so compare them as strings.
+    if (a.id === b.id) return 0
+    return a.id < b.id ? -1 : 1
 }
 
 // Never attempted counts as waiting longest.

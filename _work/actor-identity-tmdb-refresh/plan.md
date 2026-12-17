@@ -84,7 +84,17 @@ form, `requests.addRequest()` creates requests, and the two push Edge Functions 
   stamp the item or anything after it. Any other non-2xx, a network error, or an empty TMDB cast
   when the stored cast is non-empty → failure: stamp `tmdb_refresh_attempted_at` only, record it in
   `failures`. Empty TMDB cast with empty/null stored cast → success. Items with null `tmdb_id` are
-  never selected.
+  never selected. *(Revised after the Step 7 review:)* TMDB 401/403 (a refused token) stops the run
+  like a 429, unstamped, and writes the reason to the run row's `error` column (added by
+  `20261217203705_tmdb_refresh_runs_error.sql`), so a bad token can't push the whole queue back a
+  month. A run that dies before reaching any item also records `error`, so it can't pass for a
+  healthy `checked = 0` run.
+- **Only the service role may start a run** *(added after the Step 7 review)*. `verify_jwt` checks the
+  signature; `auth.ts` then requires the token's `role` claim to be `service_role`, else 401 before
+  any run row is opened. Callers (the Step 8 script, the Step 9 vault secret) must use the **legacy
+  JWT service-role key** (`eyJ…`, Settings → API Keys → Legacy), not an `sb_secret_…` key. The
+  response carries counts only (`run_id, size, checked, changed, failed, stopped_early,
+  batch_capped, retry_after, error: boolean`); titles and reasons live in the run row and the log.
 - **The job only PATCHes by id, never upserts.** A request deleted mid-batch matches zero rows and is
   simply skipped (counted as checked, not failed, not re-created).
 - **Field ownership on save.** The edit save omits `cast_members`, `tmdb_rating` and both refresh
@@ -382,6 +392,10 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 **What to build**:
 - `_scratch/backfill-tmdb-refresh.mjs` (delete after running). ~52 calls at 40 items.
+  `SUPABASE_SERVICE_ROLE_KEY` must hold the legacy JWT service-role key (see Key Decisions). Stop
+  the loop, rather than waiting and retrying, when a response is non-2xx or has `error: true`
+  (e.g. TMDB refused the token); on `stopped_early` without `error`, wait `retry_after` seconds if
+  given, else 30.
 
 **Test first** (manual check, written before running):
 - Before: `select count(*) from movies m, jsonb_array_elements(m.cast_members) c where m.tmdb_id is not null and c->>'id' is null`
