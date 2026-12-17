@@ -341,7 +341,12 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 **What to build**:
 - `index.ts`: secrets `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `TMDB_TOKEN`. Wrap each item so
-  a thrown network error becomes `evaluateRefresh(item, { status: 0 })` → failed. A PATCH that
+  a thrown network error becomes `evaluateRefresh(item, { status: 0 })` → failed. The wrap covers the
+  whole item (TMDB fetch, JSON parse, `evaluateRefresh`, PATCH), not only the fetch: anything thrown
+  for one item records it as a failure and stamps `tmdb_refresh_attempted_at`, so one item that
+  always throws cannot sit at the head of the queue and stall every hourly run. `rate-limited` is a
+  returned outcome, not a throw, so it still stops the run unstamped. The final run-row update goes
+  in a `finally`, so a run that dies anyway still records how far it got. A PATCH that
   returns zero rows (request deleted mid-batch) counts as checked only. Return the run summary as
   JSON.
 - Secret: `create_edge_function_secret` `TMDB_TOKEN` (same value as `VITE_TMDB_TOKEN` in `.env.local`;
