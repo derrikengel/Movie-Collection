@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generateSlug, slugifyActor, releaseYear, buildMovieRow } from '../movies'
+import { generateSlug, actorSlug, parseActorSlug, releaseYear, buildMovieRow } from '../movies'
 
 describe('generateSlug', () => {
     it('joins a lowercased title and year with hyphens', () => {
@@ -16,13 +16,44 @@ describe('generateSlug', () => {
     })
 })
 
-describe('slugifyActor', () => {
-    it('is just the name slug when the actor has no TMDB photo', () => {
-        expect(slugifyActor('Chris Evans', null)).toBe('chris-evans')
+describe('actorSlug', () => {
+    it('leads with the TMDB person ID, followed by the name slug', () => {
+        expect(actorSlug(1372369, 'Samara Weaving')).toBe('1372369-samara-weaving')
     })
 
-    it('appends the photo path, without slash or extension, to tell same-named actors apart', () => {
-        expect(slugifyActor('Chris Evans', '/abc123.jpg')).toBe('chris-evans-abc123')
+    it('strips accents from the name rather than dropping the letters', () => {
+        expect(actorSlug(8691, 'Zoë Saldaña')).toBe('8691-zoe-saldana')
+    })
+
+    it('collapses punctuation in the name into single hyphens', () => {
+        expect(actorSlug(135651, 'Michael B. Jordan')).toBe('135651-michael-b-jordan')
+    })
+
+    it('converts letters that carry no separable accent instead of dropping them', () => {
+        expect(actorSlug(7, 'Ørjan Łukasz')).toBe('7-orjan-lukasz')
+    })
+
+    it('is just the person ID when nothing of the name survives', () => {
+        expect(actorSlug(5, null)).toBe('5')
+        expect(actorSlug(7, '周杰倫')).toBe('7')
+    })
+})
+
+describe('parseActorSlug', () => {
+    it('reads the person ID from the front, whatever name follows it', () => {
+        expect(parseActorSlug('1372369-sam-weaving')).toBe(1372369)
+    })
+
+    it('reads a bare person ID with no name part', () => {
+        expect(parseActorSlug('1372369')).toBe(1372369)
+    })
+
+    it('finds no ID in an old headshot address', () => {
+        expect(parseActorSlug('samara-weaving-abc123')).toBeNull()
+    })
+
+    it('reads an old address for a name starting with digits as an ID (accepted in the plan)', () => {
+        expect(parseActorSlug('50-cent-abc123')).toBe(50)
     })
 })
 

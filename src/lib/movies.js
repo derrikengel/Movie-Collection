@@ -2,23 +2,46 @@ export function slugifyName(name) {
     return (name ?? '').toLowerCase().replace(/\s+/g, '-')
 }
 
-/**
- * Actor identity has no stable ID in the schema (cast_members stores only name +
- * profile_path), so profile_path is the primary key and name is the fallback for
- * actors with no TMDB photo. See _work/shipped/actor-filmography/discovery.md.
- */
-export function slugifyActor(name, profilePath) {
-    const nameSlug = slugifyName(name)
-    if (!profilePath) return nameSlug
-    const fragment = profilePath.replace(/^\//, '').replace(/\.[a-z0-9]+$/i, '')
-    return `${nameSlug}-${fragment}`
-}
-
-export function generateSlug(title, year) {
-    return `${title}-${year}`
+// Lowercase, runs of anything but a-z/0-9 become one hyphen, no leading or trailing hyphen.
+// Shared by movie and actor addresses so the two can't drift apart.
+function slugifyText(text) {
+    return text
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
+}
+
+// Latin letters that NFD doesn't split into base letter + accent, so stripping marks alone
+// would drop them ("Ørjan" → "rjan").
+const unsplitLetters = { æ: 'ae', ð: 'd', đ: 'd', ı: 'i', ł: 'l', ø: 'o', œ: 'oe', ß: 'ss', þ: 'th' }
+
+/**
+ * Actor addresses lead with TMDB's person ID, the actor's identity; the name part is only for
+ * readability. Accents are stripped so "Zoë" reads as "zoe" rather than "zo". When nothing of the
+ * name survives (no name, or a non-Latin script), the address is the bare ID. See
+ * _work/actor-identity-tmdb-refresh/plan.md.
+ */
+export function actorSlug(id, name) {
+    const latin = (name ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[æðđıłøœßþ]/g, (letter) => unsplitLetters[letter])
+    const nameSlug = slugifyText(latin)
+    return nameSlug ? `${id}-${nameSlug}` : `${id}`
+}
+
+/**
+ * The person ID at the front of an actor address, or null when the address doesn't start with
+ * digits followed by "-" or its end (e.g. an old headshot address).
+ */
+export function parseActorSlug(slug) {
+    const match = /^(\d+)(?:-|$)/.exec(slug ?? '')
+    return match ? Number(match[1]) : null
+}
+
+export function generateSlug(title, year) {
+    return slugifyText(`${title}-${year}`)
 }
 
 export function generateSearchKeywords(title) {
