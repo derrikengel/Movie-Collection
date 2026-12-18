@@ -1,25 +1,29 @@
 <template>
     <div :class="s.services">
-        <component :is="primaryService ? 'a' : 'button'" v-bind="primaryService ? { href: primaryService.url } : {}"
+        <component :is="primaryService ? 'a' : 'button'"
+            v-bind="primaryService ? { href: primaryService.url } : { 'aria-haspopup': 'dialog' }"
             :class="[s.watchNowBtn, primaryService && serviceClass(primaryService.service)]"
-            @click="!primaryService ? popoverEl?.showPopover() : undefined">
-            <span v-if="primaryService" :class="s.primaryIcon" v-html="serviceIcon(primaryService.service)" />
+            @click="!primaryService ? openOptions($event) : undefined">
+            <span v-if="primaryService" role="img" :aria-label="serviceLabel(primaryService.service)"
+                :class="s.primaryIcon" v-html="serviceIcon(primaryService.service)" />
             {{ primaryService ? 'Watch Now' : 'Watch Options' }}
             <span :class="s.watchNowQuality" v-if="primaryService">{{ primaryService.quality }}</span>
-            <span v-if="primaryService" :class="s.watchNowArrow" v-html="arrowRightIcon" />
+            <span v-if="primaryService" aria-hidden="true" :class="s.watchNowArrow" v-html="arrowRightIcon" />
         </component>
 
-        <button v-if="primaryService && linkedServices.length !== 1" :class="s.optionsBtn"
-            @click="popoverEl?.showPopover()">
+        <button v-if="primaryService && watchOptionCount > 1" aria-haspopup="dialog" :class="s.optionsBtn"
+            @click="openOptions">
             Other watch options
         </button>
     </div>
 
-    <div ref="popoverEl" popover :class="s.popover">
+    <div ref="popoverEl" popover role="dialog" :aria-labelledby="titleId" :class="s.popover"
+        @toggle="onPopoverToggle">
         <div :class="s.modal">
-            <h2 :class="s.title">Watch Options</h2>
+            <h2 :id="titleId" :class="s.title">Watch Options</h2>
 
-            <button v-html="closeIcon" :class="s.closeBtn" @click="popoverEl?.hidePopover" />
+            <button ref="closeBtnEl" aria-label="Close" v-html="closeIcon" :class="s.closeBtn"
+                @click="popoverEl?.hidePopover()" />
 
             <ul :class="s.serviceList">
                 <li v-for="service in movie.movie_services" :key="service.id" :class="s.serviceItem">
@@ -27,20 +31,20 @@
                         :class="[s.service, serviceClass(service.service), 'light']">
 
                         <p :class="s.serviceInfo">
-                            <span :class="s.serviceIcon" v-html="serviceIcon(service.service)" />
+                            <span aria-hidden="true" :class="s.serviceIcon" v-html="serviceIcon(service.service)" />
                             <span :class="s.serviceName">{{ serviceLabel(service.service) }}</span>
                             <span v-if="service.quality" :class="s.serviceQuality">{{ service.quality }}</span>
                         </p>
 
                         <span v-if="service.url" :class="s.watchNow">
                             Watch Now
-                            <span :class="s.watchNowArrow" v-html="arrowRightIcon" />
+                            <span aria-hidden="true" :class="s.watchNowArrow" v-html="arrowRightIcon" />
                         </span>
                     </component>
                 </li>
                 <li v-if="movie.disc_format" :class="[s.service, s.disc]">
                     <span :class="s.serviceInfo">
-                        <span :class="[s.serviceIcon, s.discIcon]" v-html="discIcon" />
+                        <span aria-hidden="true" :class="[s.serviceIcon, s.discIcon]" v-html="discIcon" />
                         <span :class="s.serviceName">{{ discLabel }}</span>
                         <span :class="s.serviceQuality">{{ discQuality }}</span>
                     </span>
@@ -51,7 +55,7 @@
 </template>
 
 <script setup>
-    import { computed, ref } from 'vue'
+    import { computed, ref, useId } from 'vue'
     import appletvIcon from '@/assets/icons/apple-tv.svg?raw'
     import fandangoIcon from '@/assets/icons/fandango.svg?raw'
     import youtubeIcon from '@/assets/icons/youtube.svg?raw'
@@ -66,6 +70,23 @@
     })
 
     const popoverEl = ref(null)
+    const closeBtnEl = ref(null)
+    const titleId = useId()
+
+    // A popover opened from script neither moves focus in nor hands it back, so do both here.
+    let openedFrom = null
+
+    function openOptions(event) {
+        openedFrom = event.currentTarget
+        popoverEl.value?.showPopover()
+        closeBtnEl.value?.focus()
+    }
+
+    function onPopoverToggle(event) {
+        if (event.newState !== 'closed') return
+        openedFrom?.focus()
+        openedFrom = null
+    }
 
     const services = {
         fandango_at_home: { name: 'Fandango', icon: fandangoIcon },
@@ -75,7 +96,14 @@
         movies_anywhere: { name: 'Movies Anywhere', icon: moviesAnywhereIcon },
     }
 
-    const linkedServices = computed(() => props.movie.movie_services?.filter(svc => svc.url) ?? [])
+    function isWatchOption(svc) {
+        return !!(svc.url || svc.quality)
+    }
+
+    const watchOptionCount = computed(() => {
+        const serviceCount = props.movie.movie_services?.filter(isWatchOption).length ?? 0
+        return serviceCount + (props.movie.disc_format ? 1 : 0)
+    })
 
     const qualityRank = { '4K': 3, 'HD': 2, 'SD': 1 }
     const preferredOrder = ['fandango_at_home', 'movies_anywhere', 'apple_tv', 'youtube']
