@@ -38,7 +38,7 @@ movie and request up to date with TMDB about once a month. Before launch, a one-
 every existing credit its person ID. Actor page addresses change to an ID-first form such as
 `/actor/1372369-samara-weaving`, which stays the same when the name or photo changes.
 
-Picks up `_work/actor-identity-tmdb-refresh/discovery.md` (2026-12-16), which replaces the direction
+Picks up `_work/shipped/actor-identity-tmdb-refresh/discovery.md` (2026-12-16), which replaces the direction
 in `_work/shipped/actor-filmography/discovery.md`. Source: Notion bug "Actors credits are tied together
 by image ID, which changes" (High, Post-launch). The open questions from discovery and from drafting
 were settled with the owner on 2026-12-16 (see Decisions).

@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test'
 
 // Actor pages are addressed by TMDB person ID (/actor/<id>-<name>). Read-only, logged out, against
-// production data: Samara Weaving is TMDB person 1372369. See _work/actor-identity-tmdb-refresh/plan.md.
+// production data: Samara Weaving is TMDB person 1372369.
+// See _work/shipped/actor-identity-tmdb-refresh/plan.md.
 
 test('an actor address with an outdated name settles on the current one and shows their movies', async ({
     page,

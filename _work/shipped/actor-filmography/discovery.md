@@ -1,5 +1,8 @@
 # Discovery: Actor filmography
 
+Superseded by `_work/shipped/actor-identity-tmdb-refresh/`: actor pages now resolve by TMDB person ID, not by
+headshot (`profile_path`).
+
 _Discovery record for the `actor-filmography` increment, shipped 2026-07-07. Converted from ADR 0003 on
 2026-12-16; written after the decision, not by `/explore`._
 

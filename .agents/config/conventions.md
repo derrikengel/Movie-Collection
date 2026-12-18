@@ -59,6 +59,11 @@ sentences, tables for reference facts, no marketing tone. Domain terms follow `C
   `profiles` directly. (CONTEXT.md, Accounts)
 - **Push notifications are server-initiated only**, via DB webhooks into Edge Functions. Never trigger a
   push from the client. (CONTEXT.md, `_work/shipped/push-notifications/discovery.md`)
+- **Schema changes go in migration files.** Write `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql`
+  (the Supabase CLI layout) and apply it with the Supabase MCP `apply_migration` tool under the same
+  name, so it also lands in the project's migration history. Never commit a secret in a migration:
+  vault secrets (e.g. `tmdb_refresh_secret_key`) are set by hand. Schema changed before 2026-12-16 has
+  no file. (CLAUDE.md, Database Schema Summary)
 - **Check `_work/shipped/*/discovery.md` for the area being changed** and flag any contradiction with a
   recorded decision rather than silently overriding it.
 

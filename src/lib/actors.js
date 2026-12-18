@@ -3,7 +3,7 @@
  * has that ID. Each returned movie carries `_billing_rank`, the credit's position in its cast.
  * Name and headshot come from the credit on the most recently refreshed movie (never-refreshed
  * movies rank last), since that's the freshest copy of TMDB's data. See
- * _work/actor-identity-tmdb-refresh/plan.md.
+ * _work/shipped/actor-identity-tmdb-refresh/plan.md.
  */
 export function resolveActor(movies, personId) {
     const credited = []

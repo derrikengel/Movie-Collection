@@ -1,6 +1,6 @@
 # Plan: Actor Identity by TMDB Person ID, Kept Current by a Scheduled TMDB Refresh
 
-**Spec**: `_work/actor-identity-tmdb-refresh/spec.md`
+**Spec**: `_work/shipped/actor-identity-tmdb-refresh/spec.md`
 **Branch**: master (project convention: committed directly to `master`)
 **Work type**: change-to actor-pages
 **Feature doc**: actor-pages, tmdb-refresh
@@ -146,7 +146,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 1 — Schema: refresh timestamps and run log
 
-> **Prompt**: Implement Step 1 of `_work/actor-identity-tmdb-refresh/plan.md`. Create
+> **Prompt**: Implement Step 1 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Create
 > `supabase/migrations/<timestamp>_tmdb_refresh_schema.sql` (a new convention; see Key Decisions)
 > adding `tmdb_refreshed_at timestamptz` and `tmdb_refresh_attempted_at timestamptz` to both `movies`
 > and `movie_requests`, an index on each table for `(tmdb_refresh_attempted_at NULLS FIRST)` where
@@ -179,7 +179,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 2 — Store person IDs when cast comes from TMDB
 
-> **Prompt**: Implement Step 2 of `_work/actor-identity-tmdb-refresh/plan.md`. Add
+> **Prompt**: Implement Step 2 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Add
 > `toCastMembers(credits)` to `src/lib/tmdb.js`, returning TMDB's first 10 cast entries as
 > `{ id, name, character, profile_path }` (`profile_path` `''` when null), and use it in
 > `useTmdbSearch.selectTmdb()` in place of the inline mapping. Test first in
@@ -205,7 +205,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 3 — Add, fulfil and request count as a refresh; edit leaves cast and rating alone
 
-> **Prompt**: Implement Step 3 of `_work/actor-identity-tmdb-refresh/plan.md`. Extract the row that
+> **Prompt**: Implement Step 3 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Extract the row that
 > `useMovieSubmit.handleSubmit()` writes into a pure `buildMovieRow(form, { isEdit, now })` in
 > `src/lib/movies.js`. In add mode it includes `cast_members` (without `_key`), `tmdb_rating`, and
 > `tmdb_refreshed_at` + `tmdb_refresh_attempted_at` set to `now`; in edit mode it omits all four.
@@ -244,7 +244,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 4 — Admin form: no cast, read-only rating, last refreshed date
 
-> **Prompt**: Implement Step 4 of `_work/actor-identity-tmdb-refresh/plan.md`. In
+> **Prompt**: Implement Step 4 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. In
 > `src/views/admin/MovieFormView.vue`, remove the Cast Members block (markup ~lines 372–433, its
 > `.cast*` styles, and the `setCastMembers`/`addCastMember`/`removeCastMember`/`moveCastMember`
 > wiring), make the TMDB Rating input read-only, and show "Last refreshed from TMDB" with the
@@ -279,7 +279,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 5 — Refresh outcome logic (Edge Function module)
 
-> **Prompt**: Implement Step 5 of `_work/actor-identity-tmdb-refresh/plan.md`. Create
+> **Prompt**: Implement Step 5 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Create
 > `supabase/functions/tmdb-refresh/refresh.ts`, a pure module (no `Deno.env`, no `fetch`) exporting
 > `toCastMembers(credits)` (same rule as `src/lib/tmdb.js`) and
 > `evaluateRefresh(item, response, now)`, where `item` is `{ cast_members, tmdb_rating }` and
@@ -315,7 +315,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 6 — Queue selection (Edge Function module)
 
-> **Prompt**: Implement Step 6 of `_work/actor-identity-tmdb-refresh/plan.md`. Create
+> **Prompt**: Implement Step 6 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Create
 > `supabase/functions/tmdb-refresh/queue.ts` exporting `batchSizeFor(eligibleCount)` and
 > `pickBatch(movies, requests, size, now)`. `batchSizeFor` returns
 > `{ size: min(50, max(1, ceil(eligibleCount / 720))), capped }` (720 = 30 days × 24 hourly runs;
@@ -346,7 +346,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 7 — Wire and deploy the `tmdb-refresh` Edge Function
 
-> **Prompt**: Implement Step 7 of `_work/actor-identity-tmdb-refresh/plan.md`. Write
+> **Prompt**: Implement Step 7 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Write
 > `supabase/functions/tmdb-refresh/index.ts`, modeled on `notify-movie-added/index.ts`'s REST `query`
 > helper with the service role. On each request: insert a `tmdb_refresh_runs` row; count eligible
 > items (movies + requests with `tmdb_id`, via `Prefer: count=exact` HEAD requests) and get the size
@@ -393,7 +393,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 8 — Run the one-time backfill
 
-> **Prompt**: Implement Step 8 of `_work/actor-identity-tmdb-refresh/plan.md`. Create a throwaway
+> **Prompt**: Implement Step 8 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Create a throwaway
 > script `_scratch/backfill-tmdb-refresh.mjs` (git-ignored) that POSTs `{ "batchSize": 40 }` to
 > `https://cfeopkbpotkyxhthgcfo.supabase.co/functions/v1/tmdb-refresh` with the project's secret key
 > (`sb_secret_…`) on the `apikey` header, read from the `SUPABASE_SECRET_KEY` environment variable at
@@ -428,7 +428,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 9 — Schedule the monthly refresh and run-log retention
 
-> **Prompt**: Implement Step 9 of `_work/actor-identity-tmdb-refresh/plan.md`. Only after Step 8 is
+> **Prompt**: Implement Step 9 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Only after Step 8 is
 > verified: create `supabase/migrations/<timestamp>_tmdb_refresh_schedule.sql` that enables
 > `pg_cron`, schedules `tmdb-refresh` hourly (`'0 * * * *'`) via `net.http_post` to the function URL
 > with an `apikey` header (not `Authorization`) read from `vault.decrypted_secrets` where `name =
@@ -462,7 +462,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 10 — Actor address helpers
 
-> **Prompt**: Implement Step 10 of `_work/actor-identity-tmdb-refresh/plan.md`. Do not push to
+> **Prompt**: Implement Step 10 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Do not push to
 > `master` before Step 8 is verified. In `src/lib/movies.js`, replace `slugifyActor` with
 > `actorSlug(id, name)` → `"<id>-<name-slug>"` (accents stripped via `normalize('NFD')`, then the
 > `generateSlug` rule) and `parseActorSlug(slug)` → the leading numeric person ID, or `null` when the
@@ -489,7 +489,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 11 — Resolve actor pages by person ID
 
-> **Prompt**: Implement Step 11 of `_work/actor-identity-tmdb-refresh/plan.md`. Do not push to
+> **Prompt**: Implement Step 11 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Do not push to
 > `master` before Step 8 is verified. Add `resolveActor(movies, personId)` to a new
 > `src/lib/actors.js`, returning `null` when no credit has that `id`, else `{ id, name, profilePath,
 > movies }` where `movies` are those with a credit for the ID (each with `_billing_rank` = credit
@@ -533,7 +533,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 12 — Update CLAUDE.md, CONTEXT.md and the superseded discovery
 
-> **Prompt**: Implement Step 12 of `_work/actor-identity-tmdb-refresh/plan.md`. Update `CLAUDE.md`:
+> **Prompt**: Implement Step 12 of `_work/shipped/actor-identity-tmdb-refresh/plan.md`. Update `CLAUDE.md`:
 > the Tech Stack TMDB row and TMDB Integration section no longer say "used only during admin data
 > entry"; add `tmdb-refresh` under Supabase Edge Functions (hourly `pg_cron`; due after 30 days; batch size
 > scales as `ceil(eligible / 720)`, capped at 50 with `batch_capped` logged; the
@@ -542,7 +542,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 > note the vault secret `tmdb_refresh_secret_key`; add the cast entry `id`, both refresh timestamps
 > and `tmdb_refresh_runs` to the schema summary; update the `/actor/:actorSlug` route note and the
 > `useResolvedActor` / `ActorView` descriptions; mention `supabase/migrations/`. Add **Actor** and
-> **TMDB refresh** to `CONTEXT.md`. Add a "Superseded by `_work/actor-identity-tmdb-refresh/`" line at
+> **TMDB refresh** to `CONTEXT.md`. Add a "Superseded by `_work/shipped/actor-identity-tmdb-refresh/`" line at
 > the top of `_work/shipped/actor-filmography/discovery.md`. Add the migration-file convention to
 > `.agents/config/conventions.md` → `## Planning gotchas`. US English, plain voice.
 

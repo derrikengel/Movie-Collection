@@ -34,3 +34,11 @@ A user who added a "want" to a movie request (via `request_wants`) before the mo
 
 **Request notification**
 Unlike the movie-added notification (broadcast to all subscribers), this notifies a single hardcoded recipient only — not derived from `is_admin` or any other profile flag. Triggered by a DB webhook on `request_wants INSERT` (not `movie_requests INSERT`) because every request — new or joined — always produces a `request_wants` row: the creator's own initial want is inserted immediately after the `movie_requests` row. The Edge Function counts existing wants for that `request_id` to tell the two cases apart: count of 1 means this want *is* the request's creation ("New Request"), count greater than 1 means someone joined an existing request ("Request Update"). Self-triggered activity (acting user_id matches the hardcoded recipient) is suppressed — the recipient doesn't need a push for their own action.
+
+## Actors
+
+**Actor**
+A person credited in a movie's cast, identified by TMDB's person ID (the `id` on each `cast_members` entry). An actor page lives at `/actor/<id>-<name>`. The ID decides which actor it is; the name part is only for reading and is corrected in place when it doesn't match. The page lists every owned movie whose cast includes that ID; requests are not included. Its name and headshot come from the credit on the most recently refreshed movie, so a changed TMDB photo or spelling updates one page rather than splitting the actor across several. A cast member with no ID (a movie with no `tmdb_id`, such as *It*, 1990) shows as a plain card with no link.
+
+**TMDB refresh**
+The scheduled re-pull of cast and TMDB rating from TMDB for every movie and request with a `tmdb_id`, done by the `tmdb-refresh` Edge Function. Each item gets a turn about once a month; a small batch runs every hour so the work is spread out. Once a movie or request exists, the refresh owns its cast and rating: the admin form doesn't edit either. An item's *last refreshed* date (`tmdb_refreshed_at`) changes only when a turn succeeds; a failed turn still counts as its turn (`tmdb_refresh_attempted_at`), so one broken item can't hold up the queue. Every run is logged in `tmdb_refresh_runs` for 90 days.

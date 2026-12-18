@@ -19,7 +19,7 @@ const unsplitLetters = { æ: 'ae', ð: 'd', đ: 'd', ı: 'i', ł: 'l', ø: 'o', 
  * Actor addresses lead with TMDB's person ID, the actor's identity; the name part is only for
  * readability. Accents are stripped so "Zoë" reads as "zoe" rather than "zo". When nothing of the
  * name survives (no name, or a non-Latin script), the address is the bare ID. See
- * _work/actor-identity-tmdb-refresh/plan.md.
+ * _work/shipped/actor-identity-tmdb-refresh/plan.md.
  */
 export function actorSlug(id, name) {
     const latin = (name ?? '')

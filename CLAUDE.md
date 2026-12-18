@@ -29,7 +29,7 @@ A mobile-first PWA for browsing, searching, and filtering a household movie coll
 | Routing | Vue Router (HTML5 history mode) |
 | Styling | CSS Modules with `module="s"` on all components |
 | Database + Auth | Supabase (Postgres + Supabase Auth) |
-| Movie data API | TMDB (free, used only during admin data entry) |
+| Movie data API | TMDB (free; admin data entry, plus the hourly `tmdb-refresh` Edge Function) |
 | Fuzzy search | Fuse.js (client-side, searches `title` + `search_keywords`) |
 | PWA tooling | vite-plugin-pwa (`injectManifest` strategy, custom `src/sw.js` with Workbox precache + Web Push) |
 | YouTube player | @vue-youtube/core (muted autoplay background video) |
@@ -131,14 +131,15 @@ src/
 │   ├── useMovieSubmit.js       # admin form submission (add/edit)
 │   ├── usePageTitle.js         # dynamic <title> updates
 │   ├── usePushNotifications.js # permission flow, VAPID subscribe/unsubscribe, persists to push_subscriptions
-│   ├── useResolvedActor.js     # resolves :actorSlug → canonical actor (by TMDB profile_path) + filmography
+│   ├── useResolvedActor.js     # resolves :actorSlug → actor by TMDB person ID + filmography
 │   ├── useResolvedUser.js      # resolves :name route param → profile, notFound state
 │   └── useTmdbSearch.js        # TMDB search + selection logic
 ├── lib/
+│   ├── actors.js               # resolveActor(): an actor's credits + header from the movies' cast
 │   ├── datetime.js             # date utilities (e.g. releaseYear)
 │   ├── filterOptions.js        # filter/sort option constants (mpaaGroupOptions, sortOptions, etc.)
 │   ├── icons.js                # service icon SVGs keyed by service name
-│   ├── movies.js               # movie utility functions
+│   ├── movies.js               # movie utility functions (incl. actorSlug / parseActorSlug)
 │   ├── supabase.js             # Supabase client (uses VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY)
 │   └── tmdb.js                 # TMDB API helpers
 ├── router/
@@ -156,7 +157,7 @@ src/
 ├── test/
 │   └── mockSupabase.js         # shared Supabase client mock for unit tests (queueResponse)
 └── views/
-    ├── ActorView.vue           # filmography page for :actorSlug (public)
+    ├── ActorView.vue           # filmography; unknown ID → home, wrong name → canonical slug
     ├── HomeView.vue            # main browse/search/filter page
     ├── LoginView.vue           # login form
     ├── MovieDetailView.vue     # movie or request detail (route.meta.isRequest branches behavior)
@@ -183,7 +184,7 @@ Tests sit outside this tree as well: unit tests in `__tests__/` folders next to 
 ```
 /                      → HomeView (public)
 /login                 → LoginView (public)
-/actor/:actorSlug      → ActorView (public, filmography page)
+/actor/:actorSlug      → ActorView (public, filmography; TMDB person ID + name, e.g. /actor/287-brad-pitt)
 /:slug                 → MovieDetailView (public, e.g. /speak-no-evil-2024)
 /user/:name            → ProfileView (requiresAuth)
 /user/:name/watchlist  → WatchlistView (requiresAuth)
@@ -254,18 +255,28 @@ E2E_TEST_PASSWORD
 ### Supabase Edge Functions only (set via `supabase secrets`, not client-visible)
 ```
 SUPABASE_SERVICE_ROLE_KEY
+SUPABASE_SECRET_KEYS # provided by Supabase; tmdb-refresh uses its `default` sb_secret_… key
+TMDB_TOKEN          # TMDB read token for tmdb-refresh
 VAPID_PUBLIC_KEY
 VAPID_PRIVATE_KEY
 VAPID_SUBJECT
 MY_USER_ID          # recipient of notify-request-activity pushes
 ```
 
+The hourly `pg_cron` job reads the project's `sb_secret_…` key from the Supabase vault secret
+`tmdb_refresh_secret_key`. It is set by hand and never committed.
+
 ---
 
 ## Database Schema Summary
 
 ### `movies`
-`id, tmdb_id, title, slug, search_keywords, release_date (date), runtime_minutes, description, genres (text[]), mpaa_rating, tmdb_rating, poster_path, backdrop_path, trailer_youtube_id, disc_format, notes, acquired_at, cast_members (jsonb)`
+`id, tmdb_id, title, slug, search_keywords, release_date (date), runtime_minutes, description, genres (text[]), mpaa_rating, tmdb_rating, poster_path, backdrop_path, trailer_youtube_id, disc_format, notes, acquired_at, cast_members (jsonb), tmdb_refreshed_at, tmdb_refresh_attempted_at`
+`cast_members` is the top 10 billed cast as `{ id, name, character, profile_path }`, where `id` is
+the TMDB person ID and `profile_path` is `''` when TMDB has none. `tmdb_refreshed_at` is the last
+successful TMDB refresh (shown on the edit page); `tmdb_refresh_attempted_at` is the last attempt,
+success or failure, and orders the refresh queue. Adding a movie (including fulfilling a request)
+sets both to now.
 
 ### `movie_services`
 `id, movie_id, service, quality, url`
@@ -281,22 +292,58 @@ Services: `fandango_at_home`, `apple_tv`, `youtube`, `plex`, `movies_anywhere`
 `id, user_id, subscription (jsonb), created_at`
 
 ### `movie_requests`
-`id, tmdb_id, slug, title, release_date, runtime_minutes, description, genres, mpaa_rating, tmdb_rating, poster_path, backdrop_path, trailer_youtube_id, cast_members (jsonb), created_at`
+`id, tmdb_id, slug, title, release_date, runtime_minutes, description, genres, mpaa_rating, tmdb_rating, poster_path, backdrop_path, trailer_youtube_id, cast_members (jsonb), created_at, tmdb_refreshed_at, tmdb_refresh_attempted_at`
+`cast_members` and both refresh timestamps work as on `movies`; creating a request sets both to now.
 A pending request for a movie not yet in the collection. Deleted once every want is withdrawn, or once an admin fulfills it (adds the movie and removes the request).
 
 ### `request_wants`
 `id, request_id, user_id, created_at`
 One row per user wanting a given request. `movie_requests` always has ≥1 want — the last one removed deletes the request.
 
+### `tmdb_refresh_runs`
+`id, started_at, finished_at, checked, changed, failed, failures (jsonb), stopped_early, batch_capped, error`
+One row per `tmdb-refresh` run. `failures` is an array of `{ kind, id, title, tmdb_id, reason }`.
+`error` is set when a run stopped on a refused TMDB token or died part-way. RLS on, admin-only
+SELECT, no client writes. A daily `pg_cron` job deletes rows older than 90 days.
+
+### Migrations
+Schema changes live in `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql` and are applied with the
+Supabase MCP `apply_migration` tool under the same name. Earlier schema changes were made by hand
+and have no file.
+
 ---
 
 ## Supabase Edge Functions (`supabase/functions/`)
-Both use VAPID Web Push (`web-push` library) against rows in `push_subscriptions`, and delete subscriptions that come back 404/410.
+The two `notify-*` functions use VAPID Web Push (`web-push` library) against rows in
+`push_subscriptions`, and delete subscriptions that come back 404/410.
 
 - **`notify-movie-added`** — triggered by a DB webhook on `movies` INSERT. Cross-references `movie_requests`/`request_wants` by `tmdb_id` to personalize the push ("Your Requested Movie Added" vs "New Movie Added") and fans out to all subscriptions.
 - **`notify-request-activity`** — triggered by a DB webhook on `request_wants` INSERT. Sends only to the hardcoded `MY_USER_ID` recipient, skips self-triggered notifications, and distinguishes "New Request" vs "Request Update" (someone joined an existing want).
+- **`tmdb-refresh`** — re-pulls cast and TMDB rating for movies and requests, one TMDB call per item
+  (`GET /3/movie/{tmdb_id}?append_to_response=credits`). It only PATCHes rows by id, so the
+  INSERT-only push webhooks never fire. An hourly `pg_cron` job (`0 * * * *`) calls it.
+  - An item is due when `tmdb_refresh_attempted_at` is null or older than 30 days. Items with no
+    `tmdb_id` are never picked. Due items go longest-waiting first.
+  - Batch size is `ceil(eligible / 720)` (30 days × 24 runs), minimum 1, capped at 50. A run that
+    hits the cap logs `batch_capped: true`. A `{ "batchSize": n }` body overrides the size (still
+    capped at 50).
+  - TMDB 429 stops the run (`stopped_early`) and leaves that item and the rest unstamped. TMDB
+    401/403 stops it the same way and writes the reason to the run's `error`. Any other non-2xx,
+    a network error, or an empty TMDB cast where one is stored is a failure: only
+    `tmdb_refresh_attempted_at` is stamped and the item is listed in `failures`.
+  - Each run writes a row to `tmdb_refresh_runs`, kept 90 days.
+  - Callers send the project's `sb_secret_…` key on the `apikey` header only (on `Authorization`
+    the platform parses it as a JWT and rejects it). `auth.ts` checks it against the `default` key
+    in `SUPABASE_SECRET_KEYS`, else 401. Never use the legacy service-role key here.
+  - **Every deploy must keep `verify_jwt = false`** (`deploy_edge_function` with
+    `verify_jwt: false`). Nothing in the repo enforces it: there is no `supabase/config.toml`.
+    Left on, the platform rejects the `sb_secret_…` key and the hourly job fails with 401, with no
+    alert.
+  - The cast mapping exists twice, as `toCastMembers` in `src/lib/tmdb.js` and in
+    `tmdb-refresh/refresh.ts`, because a function can't import `src/`. Keep the two in step.
 
-See `_work/shipped/push-notifications/discovery.md` for the design rationale.
+See `_work/shipped/push-notifications/discovery.md` and `_work/shipped/actor-identity-tmdb-refresh/`
+for the design rationale.
 
 Testable logic goes in a plain sibling module (e.g. `notify-request-activity/message.ts`) that
 `index.ts` imports, with a `*.test.ts` beside it, because `index.ts` reads secrets and calls
@@ -306,7 +353,11 @@ Testable logic goes in a plain sibling module (e.g. `notify-request-activity/mes
 
 ## TMDB Integration
 - Search: `GET /3/search/movie`
-- On select, parallel fetch: `/movie/{id}`, `/movie/{id}/release_dates` (MPAA cert), `/movie/{id}/videos` (trailer)
+- On select, parallel fetch: `/movie/{id}`, `/movie/{id}/release_dates` (MPAA cert),
+  `/movie/{id}/videos` (trailer), `/movie/{id}/credits` (cast)
+- Once a movie or request exists, the `tmdb-refresh` Edge Function owns its cast and TMDB rating.
+  The admin form shows no cast and a read-only rating; on edit it shows the last refreshed date, and
+  the save omits `cast_members`, `tmdb_rating` and both refresh timestamps
 - Store only the path (e.g. `/abc123.jpg`), construct URLs at render time:
   - Poster: `https://image.tmdb.org/t/p/w300{poster_path}`
   - Backdrop: `https://image.tmdb.org/t/p/w1280{backdrop_path}`
@@ -341,7 +392,7 @@ Testable logic goes in a plain sibling module (e.g. `notify-request-activity/mes
 - ✅ MovieGrid.vue (infinite scroll, filter integration via setBase)
 - ✅ MovieHero.vue (YouTube autoplay > backdrop > blurred poster)
 - ✅ MovieDetailView.vue with sticky action bar + services modal (movie mode) or MovieRequestBar (request mode)
-- ✅ ActorView.vue (filmography by actor, matched via TMDB profile_path)
+- ✅ ActorView.vue (filmography by actor, matched via TMDB person ID)
 - ✅ MovieFormView.vue (combined Add + Edit, TMDB search + auto-populate, fulfills requests via `?requestId=`)
 - ✅ ProfileView.vue (user dashboard: list previews, avatar picker, sign out)
 - ✅ WatchlistView, WatchedView, FavoritesView, IgnoredView (functional with filtering, infinite scroll, empty states)
@@ -351,6 +402,7 @@ Testable logic goes in a plain sibling module (e.g. `notify-request-activity/mes
 - ✅ StyleGuideView (color palette reference for admins)
 - ✅ PWA manifest + custom service worker (`vite-plugin-pwa` injectManifest + `src/sw.js`, installable)
 - ✅ Push notifications (Supabase Edge Functions + VAPID) — new movie added, request fulfilled, request activity
+- ✅ Monthly TMDB refresh of cast and rating (`tmdb-refresh` Edge Function + hourly `pg_cron`)
 - ✅ Test harness: Vitest, Playwright with a signed-in Test Account, Deno tests for Edge Functions
   (`docs/testing.md`). Coverage is thin so far: one example per layer
 
