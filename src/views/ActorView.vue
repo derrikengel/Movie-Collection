@@ -22,8 +22,8 @@
         if (isNotFound) router.push({ name: 'home' })
     })
 
-    // An address with an outdated or missing name part is swapped (not pushed) for the current one,
-    // so going back never returns to the outdated address.
+    // On a direct visit the movies load after this view mounts, so the router guard can't correct an
+    // outdated or missing name part; swap (not push) it here, so going back never returns to it.
     watch(canonicalSlug, (slug) => {
         if (slug && route.name === 'actor' && slug !== route.params.actorSlug) {
             router.replace({ name: 'actor', params: { actorSlug: slug }, query: route.query })

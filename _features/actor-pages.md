@@ -111,6 +111,15 @@ Scenario: A bare-ID address is filled in with the name
   Then the address becomes "/actor/1372369-samara-weaving"
 ```
 
+```scenario
+Scenario: A cast link carrying an older name opens the page once, at the current address
+  Given "Borderline" has not been refreshed and credits person 1372369 as "Sam Weaving"
+  And a later-refreshed movie credits her as "Samara Weaving"
+  When a visitor taps her card in the "Borderline" cast list
+  Then the page opens at "/actor/1372369-samara-weaving" without first showing "/actor/1372369-sam-weaving"
+  And pressing Back returns to "Borderline"
+```
+
 ### Rule: An address that matches no owned movie sends the visitor home
 
 ```scenario
@@ -254,9 +263,10 @@ Scenario: An old address for a name starting with digits is read as a person ID
 | Accents and punctuation are cleaned out of the name part | `src/lib/__tests__/movies.spec.js:L24`, `:L28` | Covered |
 | Letters with no separable accent are spelled out rather than dropped | `src/lib/__tests__/movies.spec.js:L32` | Covered |
 | A name with nothing readable in Latin letters gives a bare-ID address | `src/lib/__tests__/movies.spec.js:L36` | Covered |
-| An out-of-date name part redirects to the current name | `e2e/actor-pages.spec.js:L6` | Covered |
-| A bare-ID address is filled in with the name | `src/lib/__tests__/movies.spec.js:L47` (ID read only) | Not covered |
-| An old headshot-based address sends the visitor home | `e2e/actor-pages.spec.js:L22` | Covered |
+| An out-of-date name part redirects to the current name | `e2e/actor-pages.spec.js:L7` | Covered |
+| A bare-ID address is filled in with the name | `src/lib/__tests__/actors.spec.js:L164` | Covered |
+| A cast link carrying an older name opens the page once, at the current address | `e2e/actor-pages.spec.js:L29`, `src/lib/__tests__/actors.spec.js:L156` | Covered |
+| An old headshot-based address sends the visitor home | `e2e/actor-pages.spec.js:L23` | Covered |
 | An ID that no owned movie credits sends the visitor home | `src/lib/__tests__/actors.spec.js:L127` (lookup only) | Not covered |
 | The header uses the most recently refreshed credit | `src/lib/__tests__/actors.spec.js:L47` | Covered |
 | A refreshed credit beats a never-refreshed one | `src/lib/__tests__/actors.spec.js:L79`, `:L103` | Covered |
@@ -281,3 +291,6 @@ Scenario: An old address for a name starting with digits is read as a person ID
   filled in from the code and are marked code-derived. Where the spec said an unknown or old
   address shows an actor "not found" state, the code and E2E test send the visitor to the home
   page; the doc follows the code.
+- 2026-12-18: A cast link carrying an older name now opens the actor page once, at the current
+  address, instead of opening the outdated address and then reloading the page at the corrected one.
+  Added that scenario; the bare-ID scenario is now covered.

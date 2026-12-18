@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { resolveActor } from '../actors'
+import { canonicalActorSlug, resolveActor } from '../actors'
 
 describe('resolveActor', () => {
     it('groups credits by person ID even when the headshots differ', () => {
@@ -136,5 +136,37 @@ describe('resolveActor', () => {
         ]
 
         expect(resolveActor(movies, 9999999)).toBeNull()
+    })
+})
+
+describe('canonicalActorSlug', () => {
+    const movies = [
+        {
+            title: 'Borderline',
+            tmdb_refreshed_at: '2026-11-02T00:00:00Z',
+            cast_members: [{ id: 1372369, name: 'Sam Weaving', character: 'Sofia', profile_path: '/a.jpg' }],
+        },
+        {
+            title: 'Ready or Not',
+            tmdb_refreshed_at: '2026-12-10T00:00:00Z',
+            cast_members: [{ id: 1372369, name: 'Samara Weaving', character: 'Grace', profile_path: '/b.jpg' }],
+        },
+    ]
+
+    it('gives the address with the name from the most recently refreshed credit', () => {
+        expect(canonicalActorSlug(movies, '1372369-sam-weaving')).toBe('1372369-samara-weaving')
+    })
+
+    it('gives the same address back when it is already current', () => {
+        expect(canonicalActorSlug(movies, '1372369-samara-weaving')).toBe('1372369-samara-weaving')
+    })
+
+    it('fills in the name for a bare-ID address', () => {
+        expect(canonicalActorSlug(movies, '1372369')).toBe('1372369-samara-weaving')
+    })
+
+    it('finds nothing for an old headshot address or an ID with no credits', () => {
+        expect(canonicalActorSlug(movies, 'samara-weaving-abc123')).toBeNull()
+        expect(canonicalActorSlug(movies, '9999999-nobody')).toBeNull()
     })
 })

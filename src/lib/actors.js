@@ -1,3 +1,5 @@
+import { actorSlug, parseActorSlug } from '@/lib/movies'
+
 /**
  * The actor with TMDB person ID `personId`, from the movies' cast credits, or null when no credit
  * has that ID. Each returned movie carries `_billing_rank`, the credit's position in its cast.
@@ -35,4 +37,15 @@ export function resolveActor(movies, personId) {
         profilePath: header.profile_path,
         movies: credited,
     }
+}
+
+/**
+ * The current address for an actor address: the person ID it leads with, plus the name from that
+ * actor's most recently refreshed credit. Null when the address has no ID or no movie credits it.
+ */
+export function canonicalActorSlug(movies, slug) {
+    const personId = parseActorSlug(slug)
+    if (personId === null) return null
+    const actor = resolveActor(movies, personId)
+    return actor ? actorSlug(actor.id, actor.name) : null
 }

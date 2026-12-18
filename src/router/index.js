@@ -3,6 +3,8 @@ import { nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useFiltersStore } from '@/stores/filters'
 import { useNavContextStore } from '@/stores/navContext'
+import { useMoviesStore } from '@/stores/movies'
+import { canonicalActorSlug } from '@/lib/actors'
 
 let scrollResolve = null
 
@@ -173,6 +175,20 @@ router.beforeEach(async (to) => {
         document.title = to.path === '/'
             ? to.meta.title
             : `${to.meta.title} | Movie Collection`
+    }
+})
+
+// Correct an actor address's outdated name part before the page mounts. Views are kept alive per path,
+// so correcting it afterwards would mount a second actor page. The redirect keeps the navigation's own
+// push or replace, so the outdated address never enters history. Before the movies have loaded (a
+// direct visit), ActorView corrects it once they arrive.
+router.beforeEach((to) => {
+    if (to.name !== 'actor') return
+    const movies = useMoviesStore().movies
+    if (movies.length === 0) return
+    const slug = canonicalActorSlug(movies, to.params.actorSlug)
+    if (slug && slug !== to.params.actorSlug) {
+        return { name: 'actor', params: { actorSlug: slug }, query: to.query, hash: to.hash }
     }
 })
 
