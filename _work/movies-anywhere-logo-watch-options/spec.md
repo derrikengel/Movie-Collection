@@ -65,13 +65,14 @@ without a logo.
 - When a movie is Movies Anywhere compatible, the "Other watch options" button shows the Movies
   Anywhere logo to the left of its text.
 - When a movie is not Movies Anywhere compatible, the button looks exactly as it does today.
-- The logo is the same Movies Anywhere mark used in the Watch Options modal, as a purple mark on a
-  white tile. The modal shows it the other way round (white on purple) because the modal is white;
-  here it sits on the dark blue detail page, so the white tile keeps it visible.
+- The logo is the same Movies Anywhere mark used in the Watch Options modal, in the same colors: a
+  white mark on a purple tile. It reads well on the dark blue detail page (revised 2026-12-18, after
+  first planning a purple mark on a white tile).
 - The logo sits inside the button: clicking or tapping it opens the Watch Options modal, the same
   as clicking the text.
-- The logo is sized to sit comfortably with the button text and does not change the button's height
-  noticeably or push it onto two lines on a narrow phone screen.
+- The logo is sized to sit comfortably with the button text and does not push it onto two lines on a
+  narrow phone screen. It is the same 24px size as the "Watch Now" service icon, which makes the button
+  a few pixels taller than one without the logo; that is intended (revised 2026-12-18).
 - Screen-reader users learn the movie is Movies Anywhere compatible: the logo carries the text
   "Movies Anywhere", or the button's accessible name otherwise includes it.
 - The button text stays "Other watch options".

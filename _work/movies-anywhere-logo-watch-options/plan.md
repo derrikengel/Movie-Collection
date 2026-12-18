@@ -27,23 +27,21 @@ step creates `_features/watch-options.md` at area level.
 - **Movies Anywhere compatible**: `movie.movie_services` has an entry with
   `service === 'movies_anywhere'` and a `url` or a `quality`. Same predicate as a watch option,
   restricted to that service, so a shared helper (`isWatchOption(svc)`) serves both.
-- **Logo colors: the default `svc-movies-anywhere` variant, not the modal's `.light` one.** The spec
-  asks for "the same logo used in the modal, purple mark on a white tile". The modal uses the same
-  SVG (`@/assets/icons/movies-anywhere.svg?raw`) but adds `light`, which flips it to a white mark on a
-  purple tile. Confirmed with the user (2026-12-18): purple on white, because the white tile has to
-  stand out on the dark blue detail page. Purple-on-white is the plain `.svc-movies-anywhere` tokens in `global.css`
-  (`--brand-fg: #9800d3; --brand-bg: #fff`), which the "Watch Now" button already uses. So: same SVG,
-  the global `svc-movies-anywhere` class on the logo wrapper, no `light`. Fills come from
-  `--brand-fg` / `--brand-bg` via `:global(.brand-fg)` / `:global(.brand-bg)` rules, as `.primaryIcon`
-  does, so the button's hover `color` change does not recolor the logo.
+- **Logo colors: the `light` variant, white mark on a purple tile (revised 2026-12-18).** Planned as
+  purple on white; after seeing it, the user switched to `'svc-movies-anywhere light'` because it works
+  fine on the dark background. Measured contrast: purple tile vs `--blue-950` page 3.10:1 (passes WCAG
+  1.4.11's 3:1), white mark on purple 6.41:1. A template comment records the choice, since it bypasses
+  `serviceClass()`. Fills come from `--brand-fg` / `--brand-bg` via the `:global(.brand-fg)` /
+  `:global(.brand-bg)` rules shared with `.primaryIcon`, so the button's hover `color` change does not
+  recolor the logo.
 - **Logo markup and accessible name**: a `<span role="img" aria-label="Movies Anywhere" v-html=...>`
   as the first child of the "Other watch options" `<button>`. The button's accessible name becomes
   "Movies Anywhere Other watch options" and the visible text stays "Other watch options". Being a
   child of the button, a click on it opens the modal with no extra handler.
-- **Logo size**: the global `svg` rule sizes icons at `1em`, so the logo wrapper sets `font-size`
-  (start at `var(--text-lg)` against the button's `--text-sm`) and the button's existing
-  `gap: var(--size-1)` may grow to `var(--size-2)`. Settle the final value in the manual check; the
-  constraints are one line on a narrow phone and no noticeable height change.
+- **Logo size: `--text-2xl` (24px), the same as the "Watch Now" icon (user's choice, 2026-12-18).**
+  `.primaryIcon` and `.optionsLogo` share one rule. The button `gap` is `--size-2`, and its top spacing
+  moved from `padding-top` to `margin-top`. Measured in Chromium: the button is 24px tall with the logo
+  and 17px without; logo and text stay on one line at 320px, centers aligned.
 - **Test harness: adds `@vue/test-utils` as a dev dependency.** This is the project's first component
   test; nothing installed can mount a Vue SFC with props today. `@vue/test-utils` is the official
   Vue 3 mounting library and works under Vitest's jsdom environment. Convention established here:

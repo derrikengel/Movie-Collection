@@ -13,6 +13,9 @@
 
         <button v-if="primaryService && watchOptionCount > 1" aria-haspopup="dialog" :class="s.optionsBtn"
             @click="openOptions">
+            <!-- Light variant (white mark, purple tile) on purpose: it reads well on the dark page. -->
+            <span v-if="isMoviesAnywhereCompatible" role="img" aria-label="Movies Anywhere"
+                :class="[s.optionsLogo, 'svc-movies-anywhere light']" v-html="moviesAnywhereIcon" />
             Other watch options
         </button>
     </div>
@@ -105,6 +108,11 @@
         return serviceCount + (props.movie.disc_format ? 1 : 0)
     })
 
+    const isMoviesAnywhereCompatible = computed(() =>
+        props.movie.movie_services
+            ?.some(svc => svc.service === 'movies_anywhere' && isWatchOption(svc)) ?? false
+    )
+
     const qualityRank = { '4K': 3, 'HD': 2, 'SD': 1 }
     const preferredOrder = ['fandango_at_home', 'movies_anywhere', 'apple_tv', 'youtube']
 
@@ -190,7 +198,9 @@
         opacity: 0.6;
     }
 
-    .primaryIcon {
+    /* Brand logos: the Watch Now service icon and the Movies Anywhere logo in "Other watch options" */
+    .primaryIcon,
+    .optionsLogo {
         align-items: center;
         display: flex;
         flex-shrink: 0;
@@ -198,11 +208,13 @@
         justify-content: center;
     }
 
-    .primaryIcon :global(.brand-fg) {
+    .primaryIcon :global(.brand-fg),
+    .optionsLogo :global(.brand-fg) {
         fill: var(--brand-fg, currentColor);
     }
 
-    .primaryIcon :global(.brand-bg) {
+    .primaryIcon :global(.brand-bg),
+    .optionsLogo :global(.brand-bg) {
         fill: var(--brand-bg, transparent);
     }
 
@@ -211,11 +223,11 @@
         align-items: center;
         color: var(--blue-400);
         display: flex;
-        justify-content: center;
-        gap: var(--size-1);
         font-size: var(--text-sm);
         font-weight: var(--font-weight-normal);
-        padding-top: var(--size-2);
+        gap: var(--size-2);
+        justify-content: center;
+        margin-top: var(--size-2);
         text-align: center;
         text-decoration-line: underline;
         text-decoration-thickness: 0.0625em;
