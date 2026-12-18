@@ -259,12 +259,21 @@ Vue Router's `:active-class` prop accepts a string class name. With CSS Modules,
 
 ## Icon Pattern
 
-Icons are inline SVG strings in component data, rendered with `v-html`:
+Icons are inline SVG strings in component data, rendered with `v-html`. How each one is exposed to
+assistive technology follows WCAG for how it is used, not a fixed rule.
+
+Decorative, or repeating text beside it, so hidden:
 ```vue
 <span v-html="tab.icon" aria-hidden="true" />
 ```
 
-Always add `aria-hidden="true"` to decorative icons. Add `aria-label` to the parent button.
+The only thing carrying its meaning (here, which service "Watch Now" opens), so it gets a text
+alternative (WCAG 1.1.1):
+```vue
+<span role="img" :aria-label="serviceLabel(svc.service)" v-html="serviceIcon(svc.service)" />
+```
+
+An icon-only button gets its name from `aria-label` on the button (WCAG 4.1.2).
 
 ---
 

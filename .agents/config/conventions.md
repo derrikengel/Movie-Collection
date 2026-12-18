@@ -83,7 +83,10 @@ configured, so these are enforced by review, not tooling.
   `src/assets/global.css`, never hardcoded values.
 - Container queries inside components; media queries only for global layout.
 - Prefer native Popover API, `<dialog>` and `<details>` over custom JS.
-- Decorative icons get `aria-hidden="true"`; the parent button gets `aria-label`.
+- Accessibility follows WCAG for how each element is used; there is no blanket project rule. For an icon,
+  ask whether it is the only thing carrying its meaning (WCAG 1.1.1). If it is, give it a text alternative
+  (`role="img"` + `aria-label` on the wrapper, or an `aria-label` on an icon-only button). If it is
+  decorative or repeats adjacent text, hide it with `aria-hidden="true"`.
 - List toggles are optimistic with rollback on failure.
 
 ## Unit of work
