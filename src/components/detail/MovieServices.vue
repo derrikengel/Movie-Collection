@@ -20,8 +20,7 @@
         </button>
     </div>
 
-    <div ref="popoverEl" popover role="dialog" :aria-labelledby="titleId" :class="s.popover"
-        @toggle="onPopoverToggle">
+    <div ref="popoverEl" popover role="dialog" :aria-labelledby="titleId" :class="s.popover" @toggle="onPopoverToggle">
         <div :class="s.modal">
             <h2 :id="titleId" :class="s.title">Watch Options</h2>
 
@@ -227,7 +226,7 @@
         font-weight: var(--font-weight-normal);
         gap: var(--size-2);
         justify-content: center;
-        margin-top: var(--size-2);
+        margin-top: var(--size-3);
         text-align: center;
         text-decoration-line: underline;
         text-decoration-thickness: 0.0625em;
