@@ -428,3 +428,31 @@ This project uses the cantrip toolkit (`.claude/skills/`, configured in `.agents
   for the area you're changing and flag any contradiction. No ADRs; don't create `docs/adr/`.
 - **Task board:** the Notion database **Movie Site**
   (https://app.notion.com/p/cfc038572406838db498816180514a19), not GitHub Issues.
+- **Closing out a feature:** once all of a feature's work is committed (code, the feature doc update,
+  and the increment archived to `_work/shipped/<slug>/`) **and pushed**, close its Notion task. Wait for
+  the push: GitHub links to unpushed commits are dead.
+  1. Find the task. The spec's `task:` line links it. Without one, search the Movie Site board by the
+     feature's name, then show the user the task you found and wait for them to confirm it's the right
+     one before changing anything.
+  2. Add a close-out to the end of the task's body. Keep the original description above it, and don't
+     copy in decisions or test detail; the spec and plan hold those.
+
+     ```
+     Shipped <YYYY-MM-DD>: <one or two plain sentences on what changed for someone using the site>
+
+     - Spec: <link>
+     - Feature doc: <link>
+     - Commits: <link> (<N> commits)
+     ```
+
+     Links go to `https://github.com/derrikengel/Movie-Collection`:
+     - Spec: pinned to the feature's last commit, `/blob/<last-sha>/_work/shipped/<slug>/spec.md`, so
+       it survives later moves.
+     - Feature doc: the living version, `/blob/master/_features/<area>.md`. Leave the line out if the
+       work had no feature doc (`fix-infra`).
+     - Commits: one compare link over the feature's commits, `/compare/<sha-before-first>...<last-sha>`,
+       labeled with the short SHAs.
+  3. Set its **Status** to `Done` (the options are Not Started, In Progress, Done, Archived).
+  4. If no related task exists, say so. Don't create one just to close it.
+
+  This lives here rather than in the cantrip skills because `/update-toolkit` overwrites edits to them.
