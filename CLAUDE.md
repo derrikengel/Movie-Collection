@@ -426,6 +426,11 @@ This project uses the cantrip toolkit (`.claude/skills/`, configured in `.agents
 - **Glossary:** `CONTEXT.md`. Use its terms for domain concepts.
 - **Decisions:** each increment's `discovery.md`, archived under `_work/shipped/<slug>/`. Read the ones
   for the area you're changing and flag any contradiction. No ADRs; don't create `docs/adr/`.
+- **Visual evidence:** screenshots and other captures made to check work by hand (for example an
+  `/implement-step` worker's evidence for a manual check) go in `_scratch/<slug>/`, which is
+  git-ignored, never in `_work/<slug>/`. The worker's report and the plan record what was measured;
+  the images are for review only and are not committed. This overrides the toolkit's default of
+  keeping step evidence in the increment folder, which archives and commits with the bundle.
 - **Task board:** the Notion database **Movie Site**
   (https://app.notion.com/p/cfc038572406838db498816180514a19), not GitHub Issues.
 - **Closing out a feature:** once all of a feature's work is committed (code, the feature doc update,
