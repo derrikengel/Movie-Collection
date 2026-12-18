@@ -2,29 +2,35 @@
     <section :class="s.cast">
         <h2 :class="s.heading">Top Cast</h2>
         <div :class="s.scroll">
-            <RouterLink v-for="member in cast" :key="member.name"
-                :to="{ name: 'actor', params: { actorSlug: slugifyActor(member.name, member.profile_path) } }"
-                :class="s.card">
+            <!-- A cast member without a TMDB person ID has no actor page, so their card isn't a link. -->
+            <component :is="member.id ? RouterLink : 'div'" v-for="member in cast"
+                :key="member.id ?? member.name" :to="actorRoute(member)" :class="s.card">
                 <span :class="s.actor">
-                    <div :class="s.photoWrap">
-                        <img v-if="member.profile_path" :src="profileUrl(member.profile_path)" :alt="member.name"
+                    <span :class="s.photoWrap">
+                        <img v-if="member.profile_path" :src="profileUrl(member.profile_path)" alt=""
                             :class="s.photo" loading="lazy" />
-                        <span v-else :class="s.silhouette" v-html="silhouette" />
-                    </div>
+                        <span v-else :class="s.silhouette" aria-hidden="true" v-html="silhouette" />
+                    </span>
 
                     <span :class="s.name">{{ member.name }}</span>
                 </span>
 
                 <span :class="s.character">{{ member.character }}</span>
-            </RouterLink>
+            </component>
         </div>
     </section>
 </template>
 
 <script setup>
+    import { RouterLink } from 'vue-router'
     import { profileUrl } from '@/lib/tmdb'
-    import { slugifyActor } from '@/lib/movies'
+    import { actorSlug } from '@/lib/movies'
     import silhouette from '@/assets/icons/user.svg?raw'
+
+    function actorRoute(member) {
+        if (!member.id) return undefined
+        return { name: 'actor', params: { actorSlug: actorSlug(member.id, member.name) } }
+    }
 
     defineProps({
         cast: {
@@ -115,7 +121,7 @@
         will-change: scale;
 
         @media (hover: hover) and (pointer: fine) {
-            .card:hover & {
+            a.card:hover & {
                 scale: 1.05;
             }
         }
@@ -137,7 +143,7 @@
         text-wrap: pretty;
 
         @media (hover: hover) and (pointer: fine) {
-            .card:hover & {
+            a.card:hover & {
                 text-decoration-line: underline;
                 text-decoration-thickness: 0.0625em;
             }
