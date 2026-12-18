@@ -1,6 +1,6 @@
 # Plan: Movies Anywhere Logo in Watch Options
 
-**Spec**: `_work/movies-anywhere-logo-watch-options/spec.md`
+**Spec**: `_work/shipped/movies-anywhere-logo-watch-options/spec.md`
 **Branch**: master
 **Work type**: change-to watch-options
 **Feature doc**: watch-options
@@ -86,7 +86,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 1 — Show "Other watch options" whenever there is more than one watch option
 
-> **Prompt**: Implement Step 1 of `_work/movies-anywhere-logo-watch-options/plan.md`. First install
+> **Prompt**: Implement Step 1 of `_work/shipped/movies-anywhere-logo-watch-options/plan.md`. First install
 > `@vue/test-utils` as a dev dependency (`npm install -D @vue/test-utils`, from PowerShell). Then
 > write `src/components/detail/__tests__/MovieServices.spec.js` (first line
 > `// @vitest-environment jsdom`), mounting `@/components/detail/MovieServices.vue` with fixture
@@ -125,7 +125,7 @@ The step heading contains a ready-to-use prompt you can paste into a new session
 
 ### Step 2 — Movies Anywhere logo inside "Other watch options"
 
-> **Prompt**: Implement Step 2 of `_work/movies-anywhere-logo-watch-options/plan.md`. Step 1 is done:
+> **Prompt**: Implement Step 2 of `_work/shipped/movies-anywhere-logo-watch-options/plan.md`. Step 1 is done:
 > `@vue/test-utils` is installed, `src/components/detail/__tests__/MovieServices.spec.js` exists, and
 > `MovieServices.vue` has an `isWatchOption(svc)` helper and a `watchOptionCount` computed. Add cases to
 > that spec, one behavior at a time, confirming each fails before implementing: Inception (Fandango 4K

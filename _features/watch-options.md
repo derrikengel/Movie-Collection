@@ -4,9 +4,9 @@ On a movie's page, a visitor sees how the household can watch it. A "Watch Now" 
 the best streaming service, "Other watch options" opens a list of every way to watch it (other services
 and the disc), and the Movies Anywhere logo marks the movies that are on Movies Anywhere.
 
-**Source**: `_work/movies-anywhere-logo-watch-options/spec.md` (the "Other watch options" button and the
-Movies Anywhere logo); how "Watch Now" picks its service and what the list shows derived from
-implementation (2026-12-18)
+**Source**: `_work/shipped/movies-anywhere-logo-watch-options/spec.md` (the "Other watch options"
+button and the Movies Anywhere logo); how "Watch Now" picks its service and what the list shows derived
+from implementation (2026-12-18)
 **Last verified**: 2026-12-18
 
 > Rules marked *code-derived* in Test Coverage were read from the implementation and have not been
@@ -17,7 +17,7 @@ implementation (2026-12-18)
 ## Increments
 
 - [x] 2026-12-18 — Movies Anywhere logo and watch option count
-  (`_work/movies-anywhere-logo-watch-options/spec.md`)
+  (`_work/shipped/movies-anywhere-logo-watch-options/spec.md`)
 
 ---
 
