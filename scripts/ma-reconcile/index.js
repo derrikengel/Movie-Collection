@@ -8,33 +8,36 @@ import { readDecisions, readMovies, saveDecisions } from './data.js'
 import { parseExport } from './export.js'
 import {
     clearSheet,
+    EVERYTHING_TAB,
     exportCsv,
     findNewestExport,
-    fitTodoView,
     getSheetTitle,
     ISSUES_TAB,
+    listTabs,
     readSheet,
+    setRowVisibility,
     setupSheet,
-    showRows,
     SUMMARY_TAB,
+    tabRange,
     writeSheet,
 } from './google.js'
 import { findIssues } from './issues.js'
 import { matchEntries } from './match.js'
-import { gridFromRows, mergeSheet, openRowRanges, rowsFromGrid } from './sheet.js'
+import {
+    everythingGrid,
+    gridFromRows,
+    ISSUE_TABS,
+    mergeSheet,
+    misplacedRows,
+    rowsFromGrid,
+    rowVisibility,
+    summaryGrid,
+} from './sheet.js'
 import { lookupCount, lookupTmdb } from './tmdb.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUNS = join(ROOT, '_scratch', 'movies-anywhere-reconciliation', 'runs')
 const SITE_URL = 'https://movies.derrikengel.com'
-const ISSUE_KINDS = [
-    'Add to Movies Anywhere',
-    'Quality changed',
-    'Possibly removed',
-    'Missing link',
-    'Not in the collection',
-    'Awaiting review',
-]
 
 function requireEnv(...names) {
     const missing = names.filter((name) => !process.env[name])
@@ -139,6 +142,39 @@ async function loadExport(args) {
     return { name: newest.name, text: await exportCsv(newest.id) }
 }
 
+// Every issue tab's grid, by tab name, and every tab's sheetId, by name. Stops, before `report` writes
+// anything, while the old Issues tab is still to move, when a tab is missing (a renamed tab reads as
+// missing) or when a row's Key belongs on another tab.
+async function readIssueTabs(sheetId) {
+    const tabIds = new Map((await listTabs(sheetId)).map(({ title, tabId }) => [title, tabId]))
+    if (tabIds.has(ISSUES_TAB)) {
+        throw new Error(`The master sheet still has the ${ISSUES_TAB} tab, whose rows belong on the issue tabs. `
+            + 'Run setup-sheet to move them, then run report again. Nothing was written.')
+    }
+    const missing = [SUMMARY_TAB, ...ISSUE_TABS.map(({ tab }) => tab), EVERYTHING_TAB]
+        .filter((title) => !tabIds.has(title))
+    if (missing.length) {
+        throw new Error(`The master sheet has no tab named ${missing.join(', ')}. Rename a renamed tab back, `
+            + 'or run setup-sheet to add it empty. Nothing was written.')
+    }
+
+    const grids = {}
+    const misplaced = []
+    for (const tab of ISSUE_TABS) {
+        grids[tab.tab] = await readSheet(sheetId, tabRange(tab.tab))
+        for (const { row, belongsOn } of misplacedRows(tab, rowsFromGrid(grids[tab.tab]))) {
+            misplaced.push(belongsOn
+                ? `"${row.Title}" is on ${tab.tab} but belongs on ${belongsOn}`
+                : `"${row.Title}" on ${tab.tab} has an unknown issue kind in its Key, "${row.Key}"`)
+        }
+    }
+    if (misplaced.length) {
+        throw new Error(`Rows are on the wrong tab: ${misplaced.join('; ')}. `
+            + 'Move each to its tab (or delete it), then run report again. Nothing was written.')
+    }
+    return { tabIds, grids }
+}
+
 const commands = {
     'check-google': async () => {
         requireEnv('GOOGLE_SERVICE_ACCOUNT_KEY_FILE', 'MA_EXPORT_FOLDER_ID', 'MA_SHEET_ID')
@@ -148,13 +184,21 @@ const commands = {
     },
     'setup-sheet': async () => {
         requireEnv('GOOGLE_SERVICE_ACCOUNT_KEY_FILE', 'MA_SHEET_ID')
-        const changes = await setupSheet(process.env.MA_SHEET_ID)
-        if (!changes.length) {
+        const { changes, moves } = await setupSheet(process.env.MA_SHEET_ID)
+        if (!changes.length && !moves.length) {
             console.log('The master sheet is already set up. Nothing changed.')
             return
         }
-        console.log('Set up the master sheet:')
-        for (const change of changes) console.log(`- ${change}`)
+        if (changes.length) {
+            console.log('Set up the master sheet:')
+            for (const change of changes) console.log(`- ${change}`)
+        }
+        if (moves.length) {
+            console.log(`Moved the ${ISSUES_TAB} tab's rows to their tabs, then deleted ${ISSUES_TAB}:`)
+            for (const { tab, moved, alreadyThere } of moves) {
+                console.log(`- ${tab}: ${moved} moved${alreadyThere ? `, ${alreadyThere} already there` : ''}`)
+            }
+        }
     },
 
     // Matches the newest export (or a local CSV) and saves the confident matches. Uncertain ones
@@ -237,7 +281,8 @@ const commands = {
         console.log(`Saved: "${row.title}" (${row.year}, ${row.quality}) → ${label}`)
     },
 
-    // Works out the issues from the latest saved export and merges them into the master sheet.
+    // Works out the issues from the latest saved export and merges each kind into its issue tab, then
+    // rewrites Everything and Summary. The sheet is checked before anything is written.
     report: async () => {
         requireEnv(...SUPABASE_ENV, 'VITE_TMDB_TOKEN', 'GOOGLE_SERVICE_ACCOUNT_KEY_FILE', 'MA_SHEET_ID')
         const sheetId = process.env.MA_SHEET_ID
@@ -252,40 +297,43 @@ const commands = {
         }
         const issues = findIssues({ results, movies })
 
+        const { tabIds, grids } = await readIssueTabs(sheetId)
         const runDate = today()
-        const grid = await readSheet(sheetId, ISSUES_TAB)
-        const { rows, counts } = mergeSheet({
-            existingRows: rowsFromGrid(grid),
-            issues,
+        const tabRows = {}
+        const counts = { added: 0, fixed: 0, reopened: 0 }
+        for (const tab of ISSUE_TABS) {
+            const grid = grids[tab.tab]
+            const merged = mergeSheet({ tab, existingRows: rowsFromGrid(grid), issues, runDate, siteUrl: SITE_URL })
+            const written = gridFromRows(tab, merged.rows, grid[0] ?? [])
+            await writeSheet(sheetId, tabRange(tab.tab, 'A1'), written)
+            // Empty rows read from between the rows close up, so clear what the old grid left below.
+            if (grid.length > written.length) {
+                await clearSheet(sheetId, tabRange(tab.tab, `A${written.length + 1}:ZZ`))
+            }
+            // The tab opens on its to-do rows: a reopened row shows again, a ticked or fixed one is hidden.
+            await setRowVisibility(sheetId, tabIds.get(tab.tab), rowVisibility(merged.rows))
+            tabRows[tab.tab] = merged.rows
+            for (const name of Object.keys(counts)) counts[name] += merged.counts[name]
+        }
+
+        const everything = everythingGrid(ISSUE_TABS.map(({ tab }) => ({ tab, rows: tabRows[tab] })))
+        await clearSheet(sheetId, tabRange(EVERYTHING_TAB))
+        await writeSheet(sheetId, tabRange(EVERYTHING_TAB, 'A1'), everything)
+        await writeSheet(sheetId, tabRange(SUMMARY_TAB, 'A1'), summaryGrid({
             runDate,
-            siteUrl: SITE_URL,
-        })
-        const merged = gridFromRows(rows, grid[0] ?? [])
-        await writeSheet(sheetId, `${ISSUES_TAB}!A1`, merged)
-        // Empty rows read from between the issues close up, so clear what the old grid left below.
-        if (grid.length > merged.length) await clearSheet(sheetId, `${ISSUES_TAB}!A${merged.length + 1}:ZZ`)
-        // A reopened row is unticked, but ticking it hid it: show it again in To do.
-        await showRows(sheetId, openRowRanges(rows))
-        if (await fitTodoView(sheetId)) console.log('Stretched the "To do" view over every row.')
+            exportName: run.exportName,
+            issues,
+            tabRows,
+            sheetIds: Object.fromEntries(tabIds),
+            counts,
+        }))
 
-        const found = (kind) => issues.filter((issue) => issue.kind === kind).length
-        const open = (kind) => rows.filter((row) => row.Issue === kind && !row.Done && !row.Fixed).length
-        await writeSheet(sheetId, `${SUMMARY_TAB}!A1`, [
-            ['Last run', runDate, ''],
-            ['Export', run.exportName, ''],
-            ['', '', ''],
-            ['Issue', 'Found this run', 'Open'],
-            ...ISSUE_KINDS.map((kind) => [kind, found(kind), open(kind)]),
-            ['', '', ''],
-            ['New rows', counts.added, ''],
-            ['Marked fixed', counts.fixed, ''],
-            ['Reopened', counts.reopened, ''],
-        ])
-
+        const found = (tab) => issues.filter((issue) => issue.kind === tab.kind).length
+        const open = (tab) => tabRows[tab.tab].filter((row) => !row.Done && !row.Fixed).length
         console.log(`Report for ${run.exportName}, run ${runDate}:`)
-        for (const kind of ISSUE_KINDS) console.log(`  ${kind}: ${found(kind)} found, ${open(kind)} open`)
+        for (const tab of ISSUE_TABS) console.log(`  ${tab.tab}: ${found(tab)} found, ${open(tab)} open`)
         console.log(`  new rows ${counts.added}, marked fixed ${counts.fixed}, reopened ${counts.reopened}`)
-        console.log(`  sheet rows: ${rows.length}`)
+        console.log(`  ${EVERYTHING_TAB}: ${everything.length - 1} rows`)
     },
 }
 

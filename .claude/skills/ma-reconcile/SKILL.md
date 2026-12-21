@@ -71,9 +71,22 @@ Answer: A, ignore, or skip
 npm run ma:reconcile -- report
 ```
 
-It works out the issues from the latest saved export, merges them into the sheet's `Issues` tab and
-writes the counts to `Summary`. Tell the admin, in a few lines: each issue kind's found and open
-counts, new rows, rows marked fixed and rows reopened. Remind them the sheet opens on To do.
+It works out the issues from the latest saved export, merges each kind into its own tab (Add to MA,
+Quality changed, Missing link, Possibly removed, Not in collection, Awaiting review), hides each
+tab's ticked and fixed rows, rewrites `Everything` and writes the counts to `Summary`. Tell the
+admin, in a few lines, using the tab names it prints: each tab's found and open counts, new rows,
+rows marked fixed and rows reopened.
+
+`report` checks the sheet before writing anything and stops if something is off:
+
+- **It asks for `setup-sheet`** (an old tab still has rows to move, or a tab is missing): run
+  `npm run ma:reconcile -- setup-sheet`, show the admin what it printed, then run `report` again.
+  Before `setup-sheet` moves the old tab's rows, make sure the admin has a copy of the sheet (File →
+  Make a copy). If `setup-sheet` stops on a row with no Key, pass its message to the admin.
+- **A tab is missing because it was renamed**: ask the admin to rename it back rather than running
+  `setup-sheet`, which would add an empty tab beside the renamed one.
+- **A row is on the wrong tab**: pass the message on (it names the row, its tab and the right tab)
+  and ask the admin to move the row, then run `report` again.
 
 ## Changing a decision
 

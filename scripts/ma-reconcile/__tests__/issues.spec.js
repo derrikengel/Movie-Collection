@@ -74,7 +74,7 @@ describe('findIssues', () => {
         expect(findIssues({ results: [matched(entry, 'barbie')], movies: [barbie] })).toEqual([])
     })
 
-    it('lists a movie on Movies Anywhere with no matching entry as Possibly removed, with its stored entry', () => {
+    it('lists a movie on Movies Anywhere with no matching entry as Possibly removed, with its stored link', () => {
         const knivesOut = movie({
             id: 'knives-out',
             slug: 'knives-out-2019',
@@ -104,7 +104,7 @@ describe('findIssues', () => {
                 year: 2019,
                 collectionQuality: 'HD',
                 maQuality: null,
-                maUrl: null,
+                maUrl: 'https://moviesanywhere.com/movie/knives-out',
                 contentId: null,
                 storedEntry: 'link',
             },

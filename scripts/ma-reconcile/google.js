@@ -3,7 +3,18 @@
 
 import { readFile } from 'node:fs/promises'
 import { JWT } from 'google-auth-library'
-import { SHEET_COLUMNS } from './sheet.js'
+import {
+    EVERYTHING_COLUMNS,
+    EVERYTHING_TAB,
+    gridFromRows,
+    ISSUE_TABS,
+    rowsFromGrid,
+    rowVisibility,
+    splitIssuesRows,
+    SUMMARY_TAB,
+    tabsToAdd,
+    unmovedKeys,
+} from './sheet.js'
 
 const SCOPES = [
     'https://www.googleapis.com/auth/drive.readonly',
@@ -12,9 +23,9 @@ const SCOPES = [
 const DRIVE = 'https://www.googleapis.com/drive/v3'
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets'
 
+// The old tab that held every issue kind. `setup-sheet` moves its rows to the issue tabs.
 export const ISSUES_TAB = 'Issues'
-export const SUMMARY_TAB = 'Summary'
-const TODO_VIEW = 'To do'
+export { EVERYTHING_TAB, SUMMARY_TAB }
 
 let client
 
@@ -106,123 +117,109 @@ export async function clearSheet(sheetId, range) {
     return google(`${SHEETS}/${sheetId}/values/${encodeURIComponent(range)}:clear`, { method: 'POST', body: {} })
 }
 
-// Google fixes a filter view's range to the tab's size when the view is made, so rows a report adds
-// past it would never show in To do. Stretches the view over every row. Returns true if it changed.
-export async function fitTodoView(sheetId) {
-    const issues = (await getTabs(sheetId)).find((sheet) => sheet.properties.title === ISSUES_TAB)
-    const view = issues?.filterViews?.find((filterView) => filterView.title === TODO_VIEW)
-    const rowCount = issues?.properties.gridProperties?.rowCount
-    if (!view || !rowCount || (view.range.endRowIndex ?? Infinity) >= rowCount) return false
-    await batchUpdate(sheetId, [{
-        updateFilterView: {
-            filter: { filterViewId: view.filterViewId, range: { ...view.range, endRowIndex: rowCount } },
-            fields: 'range',
-        },
-    }])
-    return true
+// Every tab's name and sheetId (the `#gid=` a link to the tab uses), in tab order.
+export async function listTabs(sheetId) {
+    return (await getTabs(sheetId)).map(({ properties }) => ({ title: properties.title, tabId: properties.sheetId }))
 }
 
-// Unhides the Issues tab's rows in each `{ start, end }` range (row indexes, end exclusive).
-export async function showRows(sheetId, ranges) {
-    if (!ranges.length) return
-    const issues = (await getTabs(sheetId)).find((sheet) => sheet.properties.title === ISSUES_TAB)
-    await batchUpdate(sheetId, ranges.map(({ start, end }) => ({
-        updateDimensionProperties: {
-            range: { sheetId: issues.properties.sheetId, dimension: 'ROWS', startIndex: start, endIndex: end },
-            properties: { hiddenByUser: false },
-            fields: 'hiddenByUser',
-        },
-    })))
+// Shows the rows in each `show` range and hides the rows in each `hide` range on one tab, as
+// `rowVisibility` gives them (row indexes, header 0, end exclusive).
+export async function setRowVisibility(sheetId, tabId, { hide, show }) {
+    const requests = [...hideRows(tabId, show, false), ...hideRows(tabId, hide, true)]
+    if (requests.length) await batchUpdate(sheetId, requests)
 }
 
-// Every tab's properties and filter views.
+// A tab's name quoted for A1 notation, with a range on it if given: `'Add to MA'!A1`.
+export function tabRange(title, range = '') {
+    const name = `'${title.replaceAll("'", "''")}'`
+    return range ? `${name}!${range}` : name
+}
+
+// Every tab's properties and protected ranges, in tab order.
 async function getTabs(sheetId) {
     const { sheets = [] } = await google(`${SHEETS}/${sheetId}?${query({
-        fields: 'sheets(properties(sheetId,title,index,gridProperties),filterViews)',
+        fields: 'sheets(properties(sheetId,title,index,gridProperties),protectedRanges(warningOnly))',
     })}`)
-    return sheets
+    return sheets.sort((a, b) => a.properties.index - b.properties.index)
 }
 
-// The Issues tab's header row and the row under it (for the header's format and Done's checkbox
-// rule), and its column metadata (for Key being hidden).
-async function getIssuesGrid(sheetId) {
-    const { sheets = [] } = await google(`${SHEETS}/${sheetId}?${query({
+// Each named tab's header row and the row under it (for the header's format and Done's checkbox rule),
+// and its column metadata (for Key being hidden), by tab name.
+async function getTabGrids(sheetId, titles) {
+    const params = new URLSearchParams({
         includeGridData: true,
-        ranges: `${ISSUES_TAB}!A1:Z2`,
-        fields: 'sheets.data(rowData.values(userEnteredFormat.textFormat.bold,dataValidation),'
-            + 'columnMetadata.hiddenByUser)',
-    })}`)
-    return sheets[0]?.data?.[0] ?? {}
+        fields: 'sheets(properties.title,data('
+            + 'rowData.values(userEnteredFormat.textFormat.bold,dataValidation),columnMetadata.hiddenByUser))',
+    })
+    for (const title of titles) params.append('ranges', tabRange(title, 'A1:ZZ2'))
+    const { sheets = [] } = await google(`${SHEETS}/${sheetId}?${params}`)
+    return Object.fromEntries(sheets.map((sheet) => [sheet.properties.title, sheet.data?.[0] ?? {}]))
 }
 
 async function batchUpdate(sheetId, requests) {
     return google(`${SHEETS}/${sheetId}:batchUpdate`, { method: 'POST', body: { requests } })
 }
 
+// batchUpdate requests, applied in order.
+
+function addSheet(title, index) {
+    return { addSheet: { properties: { title, index } } }
+}
+
+function deleteSheet(tabId) {
+    return { deleteSheet: { sheetId: tabId } }
+}
+
+// Typing on a warning-only range still works, after a prompt that shows the description.
+function addProtectedRange(tabId, description) {
+    return {
+        addProtectedRange: { protectedRange: { range: { sheetId: tabId }, description, warningOnly: true } },
+    }
+}
+
+// Hides or shows a tab's rows in each `{ start, end }` range (row indexes, header 0, end exclusive).
+function hideRows(tabId, ranges, hidden) {
+    return ranges.map(({ start, end }) => ({
+        updateDimensionProperties: {
+            range: { sheetId: tabId, dimension: 'ROWS', startIndex: start, endIndex: end },
+            properties: { hiddenByUser: hidden },
+            fields: 'hiddenByUser',
+        },
+    }))
+}
+
+function hideColumn(tabId, index) {
+    return {
+        updateDimensionProperties: {
+            range: { sheetId: tabId, dimension: 'COLUMNS', startIndex: index, endIndex: index + 1 },
+            properties: { hiddenByUser: true },
+            fields: 'hiddenByUser',
+        },
+    }
+}
+
 const columnLetter = (index) => String.fromCharCode(65 + index)
 
-// One-time formatting of the master sheet. Each part is applied only when missing, so a second run
-// changes nothing. Returns a description of each change made.
-export async function setupSheet(sheetId) {
-    const changes = []
-    let sheets = await getTabs(sheetId)
-    const find = (title) => sheets.find((sheet) => sheet.properties.title === title)
+function headerColumn(title, header, name) {
+    const index = header.indexOf(name)
+    if (index === -1) throw new Error(`The ${title} header has no ${name} column`)
+    return index
+}
 
-    const tabs = []
-    // A new spreadsheet's lone, empty Sheet1 becomes Issues rather than being left beside it.
-    const [only] = sheets
-    if (!find(ISSUES_TAB) && sheets.length === 1 && only.properties.title === 'Sheet1'
-        && !(await readSheet(sheetId, 'Sheet1')).length) {
-        tabs.push({
-            updateSheetProperties: {
-                properties: { sheetId: only.properties.sheetId, title: ISSUES_TAB },
-                fields: 'title',
-            },
-        })
-        changes.push(`renamed the empty Sheet1 tab to ${ISSUES_TAB}`)
-    }
-    for (const title of [ISSUES_TAB, SUMMARY_TAB]) {
-        if (find(title) || (title === ISSUES_TAB && tabs.length)) continue
-        tabs.push({ addSheet: { properties: { title } } })
-        changes.push(`added the ${title} tab`)
-    }
-    if (tabs.length) {
-        await batchUpdate(sheetId, tabs)
-        sheets = await getTabs(sheetId)
-    }
-
-    // The header is written only on an empty tab: once it exists it is the admin's arrangement.
-    let [header = []] = await readSheet(sheetId, `${ISSUES_TAB}!1:1`)
-    if (!header.length) {
-        header = SHEET_COLUMNS
-        await writeSheet(sheetId, `${ISSUES_TAB}!A1`, [header])
-        changes.push('wrote the Issues header')
-    }
-    const column = (name) => {
-        const index = header.indexOf(name)
-        if (index === -1) throw new Error(`The Issues header has no ${name} column`)
-        return index
-    }
-    const done = column('Done')
-    const fixed = column('Fixed')
-    const key = column('Key')
-
-    const issues = find(ISSUES_TAB)
-    const tabId = issues.properties.sheetId
-    const data = await getIssuesGrid(sheetId)
-    const [headerRow, firstRow] = data.rowData ?? []
+// The header row frozen and bold, and Done as checkboxes, on one tab: only the parts it lacks.
+function formatTab({ sheet, grid, done, changes }) {
+    const { sheetId: tabId, title } = sheet.properties
+    const [headerRow, firstRow] = grid.rowData ?? []
     const requests = []
-
-    if (issues.properties.gridProperties?.frozenRowCount !== 1) {
+    if (sheet.properties.gridProperties?.frozenRowCount !== 1) {
         requests.push({
             updateSheetProperties: {
                 properties: { sheetId: tabId, gridProperties: { frozenRowCount: 1 } },
                 fields: 'gridProperties.frozenRowCount',
             },
         })
-        changes.push('froze the header row')
+        changes.push(`froze the ${title} header row`)
     }
-
     if (!headerRow?.values?.[0]?.userEnteredFormat?.textFormat?.bold) {
         requests.push({
             repeatCell: {
@@ -231,9 +228,8 @@ export async function setupSheet(sheetId) {
                 fields: 'userEnteredFormat.textFormat.bold',
             },
         })
-        changes.push('made the header bold')
+        changes.push(`made the ${title} header bold`)
     }
-
     if (firstRow?.values?.[done]?.dataValidation?.condition?.type !== 'BOOLEAN') {
         requests.push({
             setDataValidation: {
@@ -241,36 +237,143 @@ export async function setupSheet(sheetId) {
                 rule: { condition: { type: 'BOOLEAN' } },
             },
         })
-        changes.push(`made Done (column ${columnLetter(done)}) checkboxes`)
+        changes.push(`made Done (column ${columnLetter(done)}) checkboxes on ${title}`)
+    }
+    return requests
+}
+
+// The header a tab has, written first from `columns` if the tab is empty: once it exists it is the
+// admin's arrangement.
+async function ensureHeader(sheetId, title, columns, changes) {
+    const [header = []] = await readSheet(sheetId, tabRange(title, '1:1'))
+    if (header.length) return header
+    await writeSheet(sheetId, tabRange(title, 'A1'), [columns])
+    changes.push(`wrote the ${title} header`)
+    return columns
+}
+
+// Formats the master sheet and moves the old Issues tab's rows onto the issue tabs. Each part is
+// applied only when missing, so a second run changes nothing. Returns `{ changes, moves }`: a
+// description of each change made, and per issue tab the rows moved off Issues and the ones already
+// there from an earlier attempt (`moves` is empty when there was no Issues tab).
+export async function setupSheet(sheetId) {
+    const changes = []
+    let sheets = await getTabs(sheetId)
+    const find = (title) => sheets.find((sheet) => sheet.properties.title === title)
+
+    // The Issues tab is read and split before anything changes, so a row it can't move (no Key) stops
+    // the setup with the sheet as it was.
+    let move = null
+    if (find(ISSUES_TAB)) {
+        const issuesRows = rowsFromGrid(await readSheet(sheetId, tabRange(ISSUES_TAB)))
+        const grids = {}
+        const before = {}
+        for (const { tab } of ISSUE_TABS) {
+            grids[tab] = find(tab) ? await readSheet(sheetId, tabRange(tab)) : []
+            before[tab] = rowsFromGrid(grids[tab])
+        }
+        move = { issuesRows, grids, before, after: splitIssuesRows(issuesRows, before) }
     }
 
-    if (!data.columnMetadata?.[key]?.hiddenByUser) {
-        requests.push({
-            updateDimensionProperties: {
-                range: { sheetId: tabId, dimension: 'COLUMNS', startIndex: key, endIndex: key + 1 },
-                properties: { hiddenByUser: true },
-                fields: 'hiddenByUser',
+    // Missing tabs, each at its place in the tool's order. A new spreadsheet's lone, empty Sheet1
+    // becomes Summary rather than being left beside it.
+    const tabRequests = []
+    let titles = sheets.map((sheet) => sheet.properties.title)
+    const [only] = sheets
+    if (sheets.length === 1 && titles[0] === 'Sheet1' && !(await readSheet(sheetId, 'Sheet1')).length) {
+        tabRequests.push({
+            updateSheetProperties: {
+                properties: { sheetId: only.properties.sheetId, title: SUMMARY_TAB },
+                fields: 'title',
             },
         })
-        changes.push(`hid Key (column ${columnLetter(key)})`)
+        titles = [SUMMARY_TAB]
+        changes.push(`renamed the empty Sheet1 tab to ${SUMMARY_TAB}`)
+    }
+    for (const { title, index } of tabsToAdd(titles)) {
+        tabRequests.push(addSheet(title, index))
+        changes.push(`added the ${title} tab`)
+    }
+    if (tabRequests.length) {
+        await batchUpdate(sheetId, tabRequests)
+        sheets = await getTabs(sheetId)
     }
 
-    if (!issues.filterViews?.some((view) => view.title === TODO_VIEW)) {
-        requests.push({
-            addFilterView: {
-                filter: {
-                    title: TODO_VIEW,
-                    range: { sheetId: tabId },
-                    filterSpecs: [
-                        { columnIndex: done, filterCriteria: { hiddenValues: ['TRUE'] } },
-                        { columnIndex: fixed, filterCriteria: { condition: { type: 'BLANK' } } },
-                    ],
-                },
-            },
-        })
-        changes.push(`added the "${TODO_VIEW}" filter view`)
+    // Each issue tab: header, frozen and bold, Done checkboxes, Key hidden.
+    const grids = await getTabGrids(sheetId, [...ISSUE_TABS.map(({ tab }) => tab), EVERYTHING_TAB])
+    const headers = {}
+    const formats = []
+    for (const { tab, columns } of ISSUE_TABS) {
+        const header = await ensureHeader(sheetId, tab, columns, changes)
+        headers[tab] = header
+        const sheet = find(tab)
+        const done = headerColumn(tab, header, 'Done')
+        formats.push(...formatTab({ sheet, grid: grids[tab], done, changes }))
+        const key = headerColumn(tab, header, 'Key')
+        if (!grids[tab].columnMetadata?.[key]?.hiddenByUser) {
+            formats.push(hideColumn(sheet.properties.sheetId, key))
+            changes.push(`hid Key (column ${columnLetter(key)}) on ${tab}`)
+        }
     }
 
-    if (requests.length) await batchUpdate(sheetId, requests)
-    return changes
+    // Everything: rewritten by each run, so Done is checkboxes over the run's formulas and typing on it
+    // warns that changes belong on the issue tabs.
+    const everything = find(EVERYTHING_TAB)
+    const everythingHeader = await ensureHeader(sheetId, EVERYTHING_TAB, EVERYTHING_COLUMNS, changes)
+    formats.push(...formatTab({
+        sheet: everything,
+        grid: grids[EVERYTHING_TAB],
+        done: headerColumn(EVERYTHING_TAB, everythingHeader, 'Done'),
+        changes,
+    }))
+    if (!everything.protectedRanges?.some((range) => range.warningOnly)) {
+        formats.push(addProtectedRange(
+            everything.properties.sheetId,
+            'Everything is rewritten by each run. Tick rows and write Notes on the issue tabs.',
+        ))
+        changes.push(`made ${EVERYTHING_TAB} warn on edits`)
+    }
+    if (formats.length) await batchUpdate(sheetId, formats)
+
+    if (!move) return { changes, moves: [] }
+    return { changes, moves: await moveIssues(sheetId, { ...move, headers, find }) }
+}
+
+// Writes each issue tab with the Issues rows added, reads every tab back to check each moved Key is on
+// its tab, shows each tab's open rows and hides the rest, and only then deletes the Issues tab.
+async function moveIssues(sheetId, { issuesRows, grids, before, after, headers, find }) {
+    for (const tab of ISSUE_TABS) {
+        const rows = after[tab.tab]
+        if (!rows.length) continue
+        const grid = gridFromRows(tab, rows, headers[tab.tab])
+        await writeSheet(sheetId, tabRange(tab.tab, 'A1'), grid)
+        // Empty rows read from between the rows close up, so clear what the old grid left below.
+        if (grids[tab.tab].length > grid.length) {
+            await clearSheet(sheetId, tabRange(tab.tab, `A${grid.length + 1}:ZZ`))
+        }
+    }
+
+    const readBack = {}
+    for (const { tab } of ISSUE_TABS) readBack[tab] = rowsFromGrid(await readSheet(sheetId, tabRange(tab)))
+    const missing = unmovedKeys(issuesRows, readBack)
+    if (missing.length) {
+        const list = missing.slice(0, 5).map(({ key, tab }) => `"${key}" on ${tab}`).join(', ')
+        throw new Error(`${missing.length} Issues rows weren't found on their tabs after the move (${list}). `
+            + `The ${ISSUES_TAB} tab was kept. Run setup-sheet again; rows already moved aren't added twice.`)
+    }
+
+    const requests = []
+    for (const { tab } of ISSUE_TABS) {
+        const tabId = find(tab).properties.sheetId
+        const { hide, show } = rowVisibility(readBack[tab])
+        requests.push(...hideRows(tabId, show, false), ...hideRows(tabId, hide, true))
+    }
+    requests.push(deleteSheet(find(ISSUES_TAB).properties.sheetId))
+    await batchUpdate(sheetId, requests)
+
+    return ISSUE_TABS.map(({ kind, tab }) => {
+        const moved = after[tab].length - before[tab].length
+        const ofKind = issuesRows.filter((row) => row.Key.split('|')[0] === kind).length
+        return { tab, moved, alreadyThere: ofKind - moved }
+    })
 }

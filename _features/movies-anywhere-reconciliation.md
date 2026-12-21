@@ -2,21 +2,24 @@
 
 The admin runs a reconciliation report from their own computer that compares an export of the
 household's Movies Anywhere account against the collection. The report is one ongoing Google Sheet,
-updated by every run, with one row per issue to fix: movies to add to Movies Anywhere, movies whose quality changed, movies possibly removed
-from it, movies missing their Movies Anywhere link, and movies in the account but not in the
-collection. Each row links to the movie's Movies Anywhere page and to its detail and edit pages on the
-site, and has a box to tick once it's fixed. Its To do view hides ticked and fixed rows; the sheet
-outside that view keeps every row as history. Match decisions are remembered, so each uncertain
-match is reviewed once and the report always shows what is still left to fix. Claude Code runs it
-with the `ma-reconcile` skill; the admin's one-time setup is in `docs/movies-anywhere-reconciliation.md`.
+updated by every run, with one row per issue to fix and one tab per kind of issue: Add to MA, Quality
+changed, Missing link, Possibly removed, Not in collection and Awaiting review. Each tab shows only
+the columns its job needs and opens on the rows still to do; a row has a box to tick once it's fixed,
+and ticked and fixed rows stay on the tab, hidden, as history. An Everything tab lists every row of
+every kind, and the Summary tab shows each tab's open count with a link to it. Match decisions are
+remembered, so each uncertain match is reviewed once and the report always shows what is still left
+to fix. Claude Code runs it with the `ma-reconcile` skill; the admin's one-time setup is in
+`docs/movies-anywhere-reconciliation.md`.
 
-**Source**: `_work/shipped/movies-anywhere-reconciliation/spec.md`
+**Source**: `_work/shipped/movies-anywhere-reconciliation/spec.md`,
+`_work/shipped/ma-reconciliation-issue-tabs/spec.md`
 **Last verified**: 2026-12-21
 
 ---
 
 ## Increments
 
+- [x] 2026-12-21 — One tab per issue kind in the master sheet (`_work/shipped/ma-reconciliation-issue-tabs/spec.md`)
 - [x] 2026-12-21 — Movies Anywhere reconciliation report (`_work/shipped/movies-anywhere-reconciliation/spec.md`)
 - [ ] Admin upload page on the site (no spec yet)
 - [ ] Reconcile other services: Fandango at Home, Apple TV, YouTube (no spec yet)
@@ -32,7 +35,7 @@ Scenario: A newly ported Paramount title is listed to add
   Given "Top Gun: Maverick" (2022) is in the collection with watch options on Apple TV and YouTube only
   And the Movies Anywhere export lists "Top Gun: Maverick" (2022)
   When the admin runs the reconciliation
-  Then "Top Gun: Maverick (2022)" is listed as "Add to Movies Anywhere"
+  Then "Top Gun: Maverick (2022)" is on the Add to MA tab
   And it links to /admin/edit/top-gun-maverick-2022
 ```
 
@@ -48,10 +51,11 @@ Scenario: A movie already on Movies Anywhere is not listed to add
 
 ```scenario
 Scenario: A title that left Movies Anywhere is listed as possibly removed
-  Given "Knives Out" (2019) is in the collection with a Movies Anywhere watch option
+  Given "Knives Out" (2019) has a Movies Anywhere watch option linking to moviesanywhere.com/movie/knives-out
   And no row in the Movies Anywhere export matches "Knives Out" (2019)
   When the admin runs the reconciliation
-  Then "Knives Out (2019)" is listed as "Possibly removed"
+  Then "Knives Out (2019)" is on the Possibly removed tab
+  And its MA link is the stored moviesanywhere.com/movie/knives-out, so the admin can check it in one click
 ```
 
 ```scenario
@@ -61,6 +65,7 @@ Scenario: A quality-only legacy entry still counts as on Movies Anywhere
   When the admin runs the reconciliation
   Then "Mission: Impossible – Fallout (2018)" is listed as "Possibly removed"
   And its stored entry reads "quality only", while "Knives Out (2019)" reads "link"
+  And its MA link is blank
 ```
 
 ### Rule: Movies on both with a different quality or a missing link are listed
@@ -102,50 +107,152 @@ Scenario: One edition leaving does not make the movie possibly removed
   And it is listed as "Quality changed", 4K in the collection and HD on Movies Anywhere
 ```
 
-### Rule: The master sheet's To do view shows current state, and the sheet keeps the history
+### Rule: Each issue kind has its own tab, holding only its rows and the columns its job needs
 
 ```scenario
-Scenario: An unfixed issue stays in To do
-  Given the January 12 run added "Top Gun: Maverick (2022)" as "Add to Movies Anywhere"
+Scenario: Issues land on their own kinds' tabs
+  Given the export lists "Top Gun: Maverick" (2022), which the collection has without a Movies Anywhere watch option
+  And "Knives Out" (2019) has a Movies Anywhere watch option and no export row matches it
+  When the admin runs the reconciliation
+  Then "Top Gun: Maverick (2022)" is on the Add to MA tab
+  And "Knives Out (2019)" is on the Possibly removed tab
+  And neither appears on any other issue tab
+```
+
+```scenario
+Scenario: The Add to MA tab has only its own columns
+  Given "Top Gun: Maverick (2022)" is on the Add to MA tab
+  When the admin opens the Add to MA tab
+  Then its columns are Done, Title, Year, MA quality, MA link, MA ID, Detail page, Edit,
+    First found, Last found, Fixed and Note
+  And it has no Issue, Collection quality or Stored entry column
+```
+
+```scenario
+Scenario: A Not in collection row links to the add page under Add
+  Given "Paw Patrol: The Movie (2021)" is on the Not in collection tab
+  When the admin opens the Not in collection tab
+  Then the row's Add link goes to /admin/add
+  And the tab has no Detail page or Edit column
+```
+
+```scenario
+Scenario: A kind with no issues still has its tab
+  Given every uncertain match has been answered
+  When the admin runs the reconciliation
+  Then the Awaiting review tab is there with only its header
+  And the Summary tab shows 0 open for Awaiting review
+```
+
+### Rule: Each issue tab opens on its to-do rows, and keeps the rest as history
+
+```scenario
+Scenario: Opening a tab shows only what's left to do
+  Given the Add to MA tab holds "Top Gun: Maverick (2022)" not ticked
+  And "Gladiator II (2024)", ticked on February 3
+  And "Sinners (2025)", marked fixed on March 1
+  When the admin runs the reconciliation and opens the Add to MA tab
+  Then only "Top Gun: Maverick (2022)" is shown
+  And "Gladiator II (2024)" and "Sinners (2025)" are still in the tab, hidden
+```
+
+```scenario
+Scenario: Ticking a row on any issue tab hides it
+  Given "Inception (2010)" is shown on the Missing link tab
+  When the admin pastes its link into the movie and ticks the row done
+  Then the row is hidden straight away
+  And it stays on the Missing link tab, ticked
+```
+
+```scenario
+Scenario: Editing Everything hides nothing and warns
+  Given the admin is on the Everything tab
+  When the admin types in a cell
+  Then no row is hidden
+  And the sheet warns that changes belong on the issue tabs
+```
+
+### Rule: Runs update every issue tab, and never delete or move a row
+
+```scenario
+Scenario: An unfixed issue stays to do
+  Given the January 12 run added "Top Gun: Maverick (2022)" to the Add to MA tab
   And the admin has neither ticked it nor added a Movies Anywhere watch option
   When the admin runs the reconciliation on March 1 with a newer export
-  Then the same row is still in To do, with March 1 as its last found date
+  Then the same row is still to do on the Add to MA tab, with March 1 as its last found date
   And no second row is added for it
 ```
 
 ```scenario
-Scenario: Ticking a row hides it from To do
-  Given "Top Gun: Maverick (2022)" is in To do as "Add to Movies Anywhere"
-  When the admin adds the Movies Anywhere watch option and ticks the row done
-  Then the row is hidden from To do straight away
-  And it stays in the sheet, ticked
-```
-
-```scenario
 Scenario: A fixed issue the admin didn't tick is marked fixed by the next run
-  Given the January 12 run added "Dune (2021)" as "Quality changed"
+  Given the January 12 run added "Dune (2021)" to the Quality changed tab
   And the admin updated the quality to 4K but didn't tick the row
   When the admin runs the reconciliation on March 1
-  Then the row is marked fixed on March 1 and leaves To do
-  And it is still in the sheet
+  Then the row is marked fixed on March 1 and hidden
+  And it is still on the Quality changed tab
 ```
 
 ```scenario
-Scenario: A ticked issue the run still finds is reopened
-  Given the admin ticked "Knives Out (2019)" as "Possibly removed" on January 20
+Scenario: A ticked issue the run still finds is reopened on its own tab
+  Given the admin ticked "Knives Out (2019)" on the Possibly removed tab on January 20
   But its Movies Anywhere watch option is still in the collection
   When the admin runs the reconciliation on March 1 and Knives Out is still not in the export
-  Then the row is unticked, marked "still found", and back in To do
-  And it is visible again, though ticking had hidden it
+  Then the row is unticked, marked "still found", and shown again on the Possibly removed tab
+  And no row for it appears on any other issue tab
 ```
 
 ```scenario
-Scenario: A new issue joins the existing sheet
-  Given the master sheet holds rows from the January 12 run
+Scenario: A new issue joins its tab below the existing rows
+  Given the Add to MA tab holds rows from the January 12 run, one with "checked" in a column the admin added
   And the March 1 export adds "Gladiator II" (2024), which the collection has without Movies Anywhere
   When the admin runs the reconciliation on March 1
-  Then a new row for "Gladiator II (2024)" as "Add to Movies Anywhere" is added to the same sheet, not ticked
-  And the January rows are still there
+  Then a row for "Gladiator II (2024)" is added below the existing rows, not ticked
+  And every earlier row keeps its place, its Done tick, dates, Note and the admin's "checked"
+```
+
+```scenario
+Scenario: The admin's formatting is kept on an issue tab
+  Given the admin colored the Add to MA tab green
+  And filled the "Top Gun: Maverick (2022)" row yellow
+  When the admin runs the reconciliation on March 1 and it adds "Gladiator II (2024)" to the tab
+  Then the Add to MA tab is still green
+  And the "Top Gun: Maverick (2022)" row is still yellow
+```
+
+### Rule: The Everything tab shows every row of every kind, as the issue tabs stand
+
+```scenario
+Scenario: Everything holds to-do, ticked and fixed rows together
+  Given "Top Gun: Maverick (2022)" is on the Add to MA tab, not ticked
+  And "Knives Out (2019)" is on the Possibly removed tab, ticked
+  And "Dune (2021)" is on the Quality changed tab, marked fixed on March 1
+  When the admin runs the reconciliation and opens the Everything tab
+  Then all three rows are shown, with Issue "Add to MA", "Possibly removed" and "Quality changed"
+```
+
+```scenario
+Scenario: A tick shows on Everything without a run
+  Given "Inception (2010)" is on the Missing link tab and on the Everything tab, not ticked
+  When the admin ticks it done on the Missing link tab
+  Then the Everything tab shows it ticked
+```
+
+```scenario
+Scenario: Everything is rewritten by each run
+  Given the admin sorted the Everything tab by Title and filled one of its rows yellow
+  When the admin runs the reconciliation
+  Then the Everything tab lists the rows in tab order again
+  And the yellow fill is gone, while formatting applied to a whole column is kept
+```
+
+### Rule: The Summary tab shows each tab's open count and links to it
+
+```scenario
+Scenario: Summary counts open rows per tab
+  Given the Add to MA tab has 42 rows, 3 of them ticked and 1 marked fixed
+  When the admin runs the reconciliation
+  Then the Summary tab shows 38 open for Add to MA
+  And that line links to the Add to MA tab
 ```
 
 ### Rule: Confident matches are remembered automatically; only uncertain ones reach review
@@ -300,6 +407,32 @@ Scenario: A Content ID listed twice is refused
   Then it stops with a message naming that Content ID
 ```
 
+### Rule: A missing tab or a misplaced row stops the report before it writes anything
+
+```scenario
+Scenario: A renamed tab stops the run
+  Given the admin renamed the Quality changed tab to "Quality"
+  When the admin runs the report
+  Then it stops with a message naming the Quality changed tab
+  And no tab is changed, Summary's last run included
+```
+
+```scenario
+Scenario: The sheet setup recreates a missing tab empty
+  Given the admin deleted the Everything tab
+  When the admin runs the sheet setup
+  Then an empty Everything tab is added after the issue tabs
+  And the order the admin gave the other tabs is left alone
+```
+
+```scenario
+Scenario: A row pasted onto the wrong tab stops the run
+  Given the admin cut "Dune (2021)" from the Quality changed tab and pasted it onto the Add to MA tab
+  When the admin runs the report
+  Then it stops with a message naming "Dune", the Add to MA tab and the Quality changed tab it belongs on
+  And no tab is changed
+```
+
 ### Rule: A TMDB problem never turns into a silent wrong answer
 
 ```scenario
@@ -360,25 +493,36 @@ Scenario: A link with a trailing slash or tracking code matches
 
 | Scenario | Test File | Status |
 |----------|-----------|--------|
-| A newly ported Paramount title is listed to add | `scripts/ma-reconcile/__tests__/issues.spec.js:L36`, `scripts/ma-reconcile/__tests__/sheet.spec.js:L63` | Covered |
+| A newly ported Paramount title is listed to add | `scripts/ma-reconcile/__tests__/issues.spec.js:L36`, `scripts/ma-reconcile/__tests__/sheet.spec.js:L96` | Covered |
 | A movie already on Movies Anywhere is not listed to add | `scripts/ma-reconcile/__tests__/issues.spec.js:L69` | Covered |
-| A title that left Movies Anywhere is listed as possibly removed | `scripts/ma-reconcile/__tests__/issues.spec.js:L77` | Covered |
+| A title that left Movies Anywhere is listed as possibly removed | `scripts/ma-reconcile/__tests__/issues.spec.js:L77`, `scripts/ma-reconcile/__tests__/sheet.spec.js:L136` | Covered |
 | A quality-only legacy entry still counts as on Movies Anywhere | `scripts/ma-reconcile/__tests__/issues.spec.js:L77` | Covered |
 | A missing Movies Anywhere link is offered from the export | `scripts/ma-reconcile/__tests__/issues.spec.js:L163` | Covered |
 | A quality difference is flagged | `scripts/ma-reconcile/__tests__/issues.spec.js:L127` | Covered |
 | Two editions match one movie | `scripts/ma-reconcile/__tests__/match.spec.js:L82`, `scripts/ma-reconcile/__tests__/issues.spec.js:L224` | Covered |
 | One edition leaving does not make the movie possibly removed | `scripts/ma-reconcile/__tests__/issues.spec.js:L230` | Covered |
-| An unfixed issue stays in To do | `scripts/ma-reconcile/__tests__/sheet.spec.js:L115` | Covered |
-| Ticking a row hides it from To do | — | Ruled out — the hiding is an Apps Script inside Google Sheets (`sheet-on-edit.gs`), checked by hand (plan Step 8) |
-| A fixed issue the admin didn't tick is marked fixed by the next run | `scripts/ma-reconcile/__tests__/sheet.spec.js:L133` | Covered |
-| A ticked issue the run still finds is reopened | `scripts/ma-reconcile/__tests__/sheet.spec.js:L147`, `scripts/ma-reconcile/__tests__/sheet.spec.js:L323` | Covered |
-| A new issue joins the existing sheet | `scripts/ma-reconcile/__tests__/sheet.spec.js:L189` | Covered |
+| Issues land on their own kinds' tabs | `scripts/ma-reconcile/__tests__/sheet.spec.js:L154` | Covered |
+| The Add to MA tab has only its own columns | `scripts/ma-reconcile/__tests__/sheet.spec.js:L96` | Covered |
+| A Not in collection row links to the add page under Add | `scripts/ma-reconcile/__tests__/sheet.spec.js:L117` | Covered |
+| A kind with no issues still has its tab | `scripts/ma-reconcile/__tests__/sheet.spec.js:L637`, `scripts/ma-reconcile/__tests__/sheet.spec.js:L660` | Covered |
+| Opening a tab shows only what's left to do | `scripts/ma-reconcile/__tests__/sheet.spec.js:L379` | Covered |
+| Ticking a row on any issue tab hides it | — | Ruled out — the hiding is an Apps Script inside Google Sheets (`sheet-on-edit.gs`), checked by hand (spec, Testing Guidelines) |
+| Editing Everything hides nothing and warns | — | Not covered |
+| An unfixed issue stays to do | `scripts/ma-reconcile/__tests__/sheet.spec.js:L161` | Covered |
+| A fixed issue the admin didn't tick is marked fixed by the next run | `scripts/ma-reconcile/__tests__/sheet.spec.js:L179`, `scripts/ma-reconcile/__tests__/sheet.spec.js:L379` | Covered |
+| A ticked issue the run still finds is reopened on its own tab | `scripts/ma-reconcile/__tests__/sheet.spec.js:L193`, `scripts/ma-reconcile/__tests__/sheet.spec.js:L394` | Covered |
+| A new issue joins its tab below the existing rows | `scripts/ma-reconcile/__tests__/sheet.spec.js:L235` | Covered |
+| The admin's formatting is kept on an issue tab | — | Ruled out — formatting surviving a run happens inside Google Sheets, checked by hand (spec, Testing Guidelines) |
+| Everything holds to-do, ticked and fixed rows together | `scripts/ma-reconcile/__tests__/sheet.spec.js:L561` | Covered |
+| A tick shows on Everything without a run | — | Ruled out — the tick showing happens inside Google Sheets, checked by hand (spec, Testing Guidelines); the lookup formula itself is asserted at `scripts/ma-reconcile/__tests__/sheet.spec.js:L577` |
+| Everything is rewritten by each run | — | Not covered |
+| Summary counts open rows per tab | `scripts/ma-reconcile/__tests__/sheet.spec.js:L625` | Covered |
 | A stored Movies Anywhere link matches without review | `scripts/ma-reconcile/__tests__/match.spec.js:L41` | Covered |
 | A TMDB match is remembered without review | `scripts/ma-reconcile/__tests__/match.spec.js:L67` | Covered |
 | A title that fits two movies goes to review | `scripts/ma-reconcile/__tests__/match.spec.js:L127` | Covered |
 | The same title decades apart is not a candidate | `scripts/ma-reconcile/__tests__/match.spec.js:L151` | Covered |
 | An unanswered question is listed as awaiting review | `scripts/ma-reconcile/__tests__/issues.spec.js:L282` | Covered |
-| A movie bought but not yet added is listed | `scripts/ma-reconcile/__tests__/match.spec.js:L139`, `scripts/ma-reconcile/__tests__/issues.spec.js:L249`, `scripts/ma-reconcile/__tests__/sheet.spec.js:L87` | Covered |
+| A movie bought but not yet added is listed | `scripts/ma-reconcile/__tests__/match.spec.js:L139`, `scripts/ma-reconcile/__tests__/issues.spec.js:L249`, `scripts/ma-reconcile/__tests__/sheet.spec.js:L117` | Covered |
 | A movie added after being listed is matched on the next run | — | Not covered |
 | A movie kept out of the collection on purpose stops appearing | `scripts/ma-reconcile/__tests__/match.spec.js:L169`, `scripts/ma-reconcile/__tests__/issues.spec.js:L275` | Covered |
 | A reviewed answer is reused on the next run | `scripts/ma-reconcile/__tests__/match.spec.js:L169` | Covered |
@@ -396,6 +540,9 @@ Scenario: A link with a trailing slash or tracking code matches
 | The same title two years apart goes to review | `scripts/ma-reconcile/__tests__/match.spec.js:L109` | Covered |
 | A title match with no runtime goes to review | `scripts/ma-reconcile/__tests__/match.spec.js:L118` | Covered |
 | A link with a trailing slash or tracking code matches | `scripts/ma-reconcile/__tests__/export.spec.js:L76`, `scripts/ma-reconcile/__tests__/match.spec.js:L41` | Covered |
+| A renamed tab stops the run | — | Not covered |
+| The sheet setup recreates a missing tab empty | `scripts/ma-reconcile/__tests__/sheet.spec.js:L672` | Covered |
+| A row pasted onto the wrong tab stops the run | `scripts/ma-reconcile/__tests__/sheet.spec.js:L412` | Covered |
 
 <!-- Status vocabulary. Each status is a claim about what is proved, not a stage in a process.
      - Covered: a test asserts this scenario, and its last run passed.
@@ -418,3 +565,8 @@ Scenario: A link with a trailing slash or tracking code matches
   keeps the history. "101 Dalmatians" now shows that a title decades apart isn't a candidate; the
   two-candidate review example is "Pinocchio". Added Awaiting review, the export and TMDB refusals, the
   year window and link matching, and the coverage table
+- 2026-12-21: One tab per issue kind (Add to MA, Quality changed, Missing link, Possibly removed, Not in
+  collection, Awaiting review), each opening on its to-do rows by hiding ticked and fixed rows, in place of
+  the single Issues tab and its To do view. Added the Everything tab (rewritten by each run, with live
+  Done and Note), Summary's open count and link per tab, Possibly removed's stored MA link, and the stops
+  for a missing tab or a row on the wrong tab

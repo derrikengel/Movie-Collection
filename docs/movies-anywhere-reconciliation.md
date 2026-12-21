@@ -21,33 +21,56 @@ the sheet.
 
 ## Working the sheet
 
-The sheet opens on **To do**: only rows still needing a fix. **Everything** shows all rows, with when
-each issue was first found, last found and fixed.
+Each kind of issue has its own tab, with only the columns that job needs. A tab opens on its to-do
+rows: rows you've ticked or that a run marked fixed are hidden. **Summary** comes first, with a link
+to each tab and how many rows are open on it.
 
 For each row: click **Edit** to open the movie in the admin form, make the fix, tick **Done**. The
-**MA link** opens the movie on Movies Anywhere if you want to check it first. Filter or sort by
-**Issue** to take one kind at a time.
+**MA link** opens the movie on Movies Anywhere if you want to check it first.
 
-| Issue | What to do |
+| Tab | What to do |
 |---|---|
-| Add to Movies Anywhere | Add a Movies Anywhere watch option. Often other services changed too. |
+| Add to MA | Add a Movies Anywhere watch option. Often other services changed too. |
 | Quality changed | Update the Movies Anywhere quality. "Watch Now" picks the best quality, so this matters. |
-| Possibly removed | Check the MA link. If it's really gone, remove the Movies Anywhere watch option. |
 | Missing link | Paste the row's MA link into the Movies Anywhere watch option. |
-| Not in the collection | Add the movie (Edit opens the add page), or ask Claude Code to ignore it. |
+| Possibly removed | Check the MA link. If it's really gone, remove the Movies Anywhere watch option. |
+| Not in collection | Click **Add** to add the movie, or ask Claude Code to ignore it. |
 | Awaiting review | A question you skipped. It comes back at the next run. |
 
-**Stored entry** shows whether the collection's Movies Anywhere entry has a link or only a quality.
-Many quality-only entries came from an old import, so for "Possibly removed", filter Stored entry to
-`link` to see likely real removals first.
+On Possibly removed, the MA link is the one stored in the collection, since the movie isn't in the
+export. **Stored entry** shows whether that entry has a link or only a quality; a quality-only entry
+has no MA link. Many quality-only entries came from an old import, so filter Stored entry to `link`
+to see likely real removals first.
+
+**Everything**, the last tab, is the history: every row from every issue tab, with an **Issue**
+column naming its tab and when each issue was first found, last found and fixed. Its Done and Note
+follow the issue tabs straight away, but you can't tick or type there; make changes on the issue
+tab. Sort or filter it however you like.
+
+**Formatting** you add on an issue tab stays with its rows, and so do columns you add. Everything is
+rewritten by every run, so there only formatting applied to whole columns survives; colors on single
+rows or cells are lost. Apply formatting to whole columns where you can.
+
+**Don't rename** the tabs or the tool's column headers. The next run reads a renamed tab as missing
+and stops. It treats a renamed column as one of yours and adds the tool's column back at the end, so
+whatever was in it (ticks, notes, the hidden Key) is lost to the tool. You can reorder tabs and
+columns freely.
+
+The optional on-edit script (see Setup) hides a row the moment you tick it. Without it, a ticked row
+stays in view until the next run hides it.
 
 ## What the next run does to the sheet
 
-- New issues are added as new rows.
-- An issue you fixed but didn't tick is marked fixed and leaves To do.
-- An issue you ticked but the new export still shows is unticked and marked "still found": the fix
-  didn't take.
+- New issues are added as new rows at the bottom of their tab. Existing rows stay where they are.
+- An issue you fixed but didn't tick is marked fixed and hidden.
+- An issue you ticked but the new export still shows is unticked, marked "still found" and shown
+  again: the fix didn't take.
+- Every tab is reset to show its to-do rows and hide ticked and fixed ones, including rows you
+  unhid yourself.
+- Everything and Summary are rewritten.
 - Rows are never deleted, and columns you add yourself are left alone.
+- If a tab is missing or renamed, or a row sits on the wrong tab, the run stops before writing
+  anything and says what's wrong. Claude Code runs `setup-sheet` to add a missing tab back, empty.
 
 ## When a match is wrong
 
@@ -62,7 +85,8 @@ Already set up on 2026-12-21. Kept here for recovery.
 APIs are enabled and the service account `ma-reconcile@movies-4348d.iam.gserviceaccount.com` has a
 JSON key stored outside the repo. The exports folder is shared with it as Viewer, the master sheet as
 Editor. The optional `scripts/ma-reconcile/sheet-on-edit.gs` (pasted into the sheet's Extensions →
-Apps Script) hides a row the moment you tick it.
+Apps Script) hides a row on an issue tab the moment you tick it. If the script changes, paste it in
+again over the old one and save.
 
 **`.env` entries** (local only, never in Cloudflare or the repo): `SUPABASE_SECRET_KEY` (a dedicated
 `sb_secret_…` key), `GOOGLE_SERVICE_ACCOUNT_KEY_FILE` (path to the JSON key), `MA_EXPORT_FOLDER_ID`,

@@ -52,6 +52,7 @@ function issuesForMovie(movie, editions) {
         if (!isOnMoviesAnywhere(movie)) return []
         return [movieIssue('Possibly removed', movie, {
             collectionQuality: movie.maQuality,
+            maUrl: movie.maUrl,
             storedEntry: storedEntry(movie),
         })]
     }
