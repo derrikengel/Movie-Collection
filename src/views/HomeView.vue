@@ -1,5 +1,5 @@
 <template>
-    <MovieGrid :movies="moviesStore.movies" />
+    <MovieGrid :movies="moviesStore.movies" show-ignored-matches />
 </template>
 
 <script setup>

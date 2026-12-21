@@ -74,10 +74,12 @@ export const useFiltersStore = defineStore('filters', () => {
         if (Number.isFinite(runtimeMax.value)) results = results.filter(m => m.runtime_minutes <= runtimeMax.value)
         return results
     }
+    const ignoredMovieIds = computed(() =>
+        new Set(userMoviesStore.userMovies.filter(m => m.ignored).map(m => m.movie_id))
+    )
     function _applyIgnored(results) {
         if (ignoredMode.value !== 'hide') return results
-        const ignoredIds = new Set(userMoviesStore.userMovies.filter(m => m.ignored).map(m => m.movie_id))
-        return results.filter(m => !ignoredIds.has(m.id))
+        return results.filter(m => !ignoredMovieIds.value.has(m.id))
     }
     function _applySort(results) {
         return [...results].sort((a, b) => {
@@ -167,9 +169,18 @@ export const useFiltersStore = defineStore('filters', () => {
     })
 
     // ── Filtered + sorted movies ───────────────────────
-    const filteredMovies = computed(() => {
+    // Every filter step but ignored, shared by filteredMovies and ignoredMatchCount so the two can't drift
+    const _matchingBeforeIgnored = computed(() => {
         const src = _baseMovies.value ?? moviesStore.movies
-        return _applySort(_applyIgnored(_applyRuntime(_applyYear(_applyMpaa(_applyGenre(_applySearch(src)))))))
+        return _applyRuntime(_applyYear(_applyMpaa(_applyGenre(_applySearch(src)))))
+    })
+
+    const filteredMovies = computed(() => _applySort(_applyIgnored(_matchingBeforeIgnored.value)))
+
+    // How many of the member's ignored movies the search would match if ignored were shown
+    const ignoredMatchCount = computed(() => {
+        if (!search.value.trim() || ignoredMode.value !== 'hide') return 0
+        return _matchingBeforeIgnored.value.filter(m => ignoredMovieIds.value.has(m.id)).length
     })
 
     // Watched mode applied separately so faded movies are still in the list
@@ -251,7 +262,8 @@ export const useFiltersStore = defineStore('filters', () => {
     }
 
     // ── URL sync ───────────────────────────────────────
-    function toQueryParams() {
+    // Search + filter params, without the settings whose URL form depends on the view's defaults
+    function _filterQueryParams() {
         const p = {}
         if (search.value) p.q = search.value
         if (genres.value.length) p.genre = genres.value.join(',')
@@ -260,11 +272,20 @@ export const useFiltersStore = defineStore('filters', () => {
         if (Number.isFinite(yearMax.value)) p.ymax = yearMax.value
         if (Number.isFinite(runtimeMin.value)) p.rmin = runtimeMin.value
         if (Number.isFinite(runtimeMax.value)) p.rmax = runtimeMax.value
+        return p
+    }
+
+    function toQueryParams() {
+        const p = _filterQueryParams()
         if (watchedMode.value !== _defaultWatchedMode.value) p.watched = watchedMode.value
         if (ignoredMode.value !== _defaultIgnoredMode.value) p.ignored = ignoredMode.value
         if (sort.value !== _defaultSort.value) p.sort = sort.value
         return p
     }
+
+    // Query for the member's Ignored list with the same search and filters. Leaves out watched,
+    // ignored and sort, which are written relative to this view's defaults, not the Ignored list's
+    const ignoredMatchQuery = computed(() => _filterQueryParams())
 
     function fromQueryParams(query) {
         if (query.q) search.value = query.q
@@ -303,6 +324,7 @@ export const useFiltersStore = defineStore('filters', () => {
         allGenres, genreCounts,
         yearBounds, runtimeBounds,
         filteredMovies, visibleMovies,
+        ignoredMatchCount, ignoredMatchQuery,
         activeFilterCount,
         isWatchedFaded,
         randomMovie, reset,

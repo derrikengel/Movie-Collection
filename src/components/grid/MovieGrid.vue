@@ -6,11 +6,16 @@
 
             <p v-else-if="props.movies.length === 0" :class="s.status">{{ emptyMessage }}</p>
 
-            <p v-else-if="filters.visibleMovies.length === 0" :class="s.status">No movies match your filters.</p>
+            <p v-else-if="filters.visibleMovies.length === 0 && !ignoredMatchesTo" :class="s.status">
+                No movies match your filters.
+            </p>
 
             <div v-else :class="s.grid">
                 <MovieCard v-for="movie in displayedMovies" :key="movie.id" :movie="movie"
                     :faded="filters.isWatchedFaded(movie)" />
+
+                <IgnoredMatchesCard v-if="ignoredMatchesTo && !hasMore" :count="filters.ignoredMatchCount"
+                    :to="ignoredMatchesTo" :only-result="filters.visibleMovies.length === 0" />
             </div>
 
             <div v-if="hasMore" ref="sentinel" :class="s.sentinel"></div>
@@ -22,7 +27,10 @@
     import { ref, computed, watch, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
     import { useMoviesStore } from '@/stores/movies'
     import { useFiltersStore } from '@/stores/filters'
+    import { useAuthStore } from '@/stores/auth'
+    import { slugifyName } from '@/lib/movies'
     import MovieCard from '@/components/grid/MovieCard.vue'
+    import IgnoredMatchesCard from '@/components/grid/IgnoredMatchesCard.vue'
 
     const props = defineProps({
         movies: { type: Array, required: true },
@@ -31,10 +39,12 @@
         defaultIgnoredMode: { type: String, default: 'hide' },
         defaultSort: { type: String, default: null },
         defaultSortLabel: { type: String, default: null },
+        showIgnoredMatches: { type: Boolean, default: false },
     })
 
     const moviesStore = useMoviesStore()
     const filters = useFiltersStore()
+    const auth = useAuthStore()
     const PAGE_SIZE = 100
     const visibleCount = ref(PAGE_SIZE)
     const sentinel = ref(null)
@@ -43,6 +53,17 @@
 
     const displayedMovies = computed(() => filters.visibleMovies.slice(0, visibleCount.value))
     const hasMore = computed(() => visibleCount.value < filters.visibleMovies.length)
+
+    // Where the "+N ignored movies" tile links: the member's Ignored list with the same search and
+    // filters. Null when the tile shouldn't show.
+    const ignoredMatchesTo = computed(() => {
+        if (!props.showIgnoredMatches || !auth.profile || filters.ignoredMatchCount === 0) return null
+        return {
+            name: 'ignored',
+            params: { name: slugifyName(auth.displayName ?? '') },
+            query: filters.ignoredMatchQuery,
+        }
+    })
 
     function loadMore() {
         visibleCount.value = Math.min(visibleCount.value + PAGE_SIZE, filters.visibleMovies.length)
