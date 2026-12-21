@@ -3,8 +3,8 @@ import { ref, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useMoviesStore } from '@/stores/movies'
 import { useUserMoviesStore } from '@/stores/userMovies'
-import Fuse from 'fuse.js'
 import { releaseYear } from '@/lib/movies'
+import { createMovieSearch } from '@/lib/search'
 
 export const useFiltersStore = defineStore('filters', () => {
     const moviesStore = useMoviesStore()
@@ -39,11 +39,7 @@ export const useFiltersStore = defineStore('filters', () => {
     }
 
     // ── Fuse instance ──────────────────────────────────
-    const fuse = computed(() => new Fuse(_baseMovies.value ?? moviesStore.movies, {
-        keys: ['title', 'search_keywords'],
-        threshold: 0.3,
-        includeScore: true,
-    }))
+    const fuse = computed(() => createMovieSearch(_baseMovies.value ?? moviesStore.movies))
 
     // ── Filter step helpers ────────────────────────────
     function _applySearch(results) {

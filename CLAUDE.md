@@ -140,6 +140,7 @@ src/
 │   ├── filterOptions.js        # filter/sort option constants (mpaaGroupOptions, sortOptions, etc.)
 │   ├── icons.js                # service icon SVGs keyed by service name
 │   ├── movies.js               # movie utility functions (incl. actorSlug / parseActorSlug)
+│   ├── search.js               # createMovieSearch(): the Fuse.js setup the filters store searches with
 │   ├── supabase.js             # Supabase client (uses VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY)
 │   └── tmdb.js                 # TMDB API helpers
 ├── router/
@@ -148,7 +149,7 @@ src/
 │   ├── auth.js                 # user, profile, allProfiles, isAdmin, displayName; cascades post-login fetches
 │   ├── confirm.js              # promise-based confirmation dialog state
 │   ├── filters.js              # filter + sort state, filteredMovies, URL sync
-│   ├── movies.js               # fetchMovies(), movies[], loading, Fuse.js search index
+│   ├── movies.js               # fetchMovies(), movies[], loading
 │   ├── navContext.js           # source list tracking for back navigation
 │   ├── requestFilters.js       # filter/sort state for RequestsView (by user, search, sort)
 │   ├── requests.js             # movie_requests + request_wants: addRequest, toggleWant, removeRequest
