@@ -171,6 +171,20 @@ src/
         ├── IgnoredView.vue
         ├── WatchedView.vue
         └── WatchlistView.vue
+
+scripts/                        # local admin tools, plain Node, never deployed
+└── ma-reconcile/               # Movies Anywhere reconciliation (`npm run ma:reconcile -- <command>`)
+    ├── index.js                # commands: check-google, setup-sheet, match, decide, report
+    ├── export.js               # parses a `_macatalog` export CSV
+    ├── normalize.js            # title normalizing, slug from a Movies Anywhere link
+    ├── match.js                # export entry → movie (remembered, link, TMDB, title)
+    ├── issues.js               # issues to fix from the match results
+    ├── sheet.js                # master sheet columns, grid ↔ rows, merge
+    ├── data.js                 # Supabase: reads movies, writes only ma_matches
+    ├── tmdb.js                 # TMDB search
+    ├── google.js               # Drive + Sheets through a service account
+    ├── sheet-on-edit.gs        # Apps Script pasted into the sheet: hides a row when ticked
+    └── __tests__/              # Vitest specs for the pure modules
 ```
 
 Tests sit outside this tree as well: unit tests in `__tests__/` folders next to the code they cover
@@ -252,6 +266,16 @@ E2E_TEST_EMAIL
 E2E_TEST_PASSWORD
 ```
 
+### Local tools only (local `.env`, never in Cloudflare or the repo)
+Used by `scripts/ma-reconcile/`, along with `VITE_SUPABASE_URL` and `VITE_TMDB_TOKEN`. Setup and
+recovery: `docs/movies-anywhere-reconciliation.md`.
+```
+SUPABASE_SECRET_KEY              # a dedicated sb_secret_… key; bypasses RLS, writes only ma_matches
+GOOGLE_SERVICE_ACCOUNT_KEY_FILE  # absolute path to the service account's JSON key, outside the repo
+MA_EXPORT_FOLDER_ID              # Drive folder holding the _macatalog exports
+MA_SHEET_ID                      # the master sheet
+```
+
 ### Supabase Edge Functions only (set via `supabase secrets`, not client-visible)
 ```
 SUPABASE_SERVICE_ROLE_KEY
@@ -305,6 +329,14 @@ One row per user wanting a given request. `movie_requests` always has ≥1 want 
 One row per `tmdb-refresh` run. `failures` is an array of `{ kind, id, title, tmdb_id, reason }`.
 `error` is set when a run stopped on a refused TMDB token or died part-way. RLS on, admin-only
 SELECT, no client writes. A daily `pg_cron` job deletes rows older than 90 days.
+
+### `ma_matches`
+`content_id (pk), ma_slug, export_title, export_year, export_quality, movie_id, verdict, method, decided_at`
+The Movies Anywhere reconciliation's remembered decisions, one row per export entry keyed by its
+Content ID. `verdict` is `match` (with a `movie_id`) or `ignore` (without); `method` is `link`,
+`tmdb`, `title` or `review`. An entry not in the collection is never stored. `movie_id` cascades on
+delete, so a deleted movie's entries are matched afresh. RLS on, admin-only select, insert, update
+and delete; the local tool writes it with `SUPABASE_SECRET_KEY`.
 
 ### Migrations
 Schema changes live in `supabase/migrations/<YYYYMMDDHHMMSS>_<name>.sql` and are applied with the
@@ -403,6 +435,10 @@ Testable logic goes in a plain sibling module (e.g. `notify-request-activity/mes
 - ✅ PWA manifest + custom service worker (`vite-plugin-pwa` injectManifest + `src/sw.js`, installable)
 - ✅ Push notifications (Supabase Edge Functions + VAPID) — new movie added, request fulfilled, request activity
 - ✅ Monthly TMDB refresh of cast and rating (`tmdb-refresh` Edge Function + hourly `pg_cron`)
+- ✅ Movies Anywhere reconciliation, a local tool (`scripts/ma-reconcile/`) that matches a Movies
+  Anywhere export to the collection and updates the master Google Sheet. Claude Code runs it with
+  the `ma-reconcile` skill (`.claude/skills/ma-reconcile/SKILL.md`); admin setup and recovery are in
+  `docs/movies-anywhere-reconciliation.md`
 - ✅ Test harness: Vitest, Playwright with a signed-in Test Account, Deno tests for Edge Functions
   (`docs/testing.md`). Coverage is thin so far: one example per layer
 

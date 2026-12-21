@@ -42,3 +42,14 @@ A person credited in a movie's cast, identified by TMDB's person ID (the `id` on
 
 **TMDB refresh**
 The scheduled re-pull of cast and TMDB rating from TMDB for every movie and request with a `tmdb_id`, done by the `tmdb-refresh` Edge Function. Each item gets a turn about once a month; a small batch runs every hour so the work is spread out. Once a movie or request exists, the refresh owns its cast and rating: the admin form doesn't edit either. An item's *last refreshed* date (`tmdb_refreshed_at`) changes only when a turn succeeds; a failed turn still counts as its turn (`tmdb_refresh_attempted_at`), so one broken item can't hold up the queue. Every run is logged in `tmdb_refresh_runs` for 90 days.
+
+## Movies Anywhere reconciliation
+
+**Movies Anywhere reconciliation**
+The admin's check of which owned movies gained or lost Movies Anywhere. It reads the newest export of the household's own Movies Anywhere account (a `<YYYYMMDD>_macatalog` sheet in the admin's Drive), matches each entry to a movie in the collection, and lists the issues to fix: Add to Movies Anywhere, Quality changed, Possibly removed, Missing link, Not in the collection, and Awaiting review. It runs on the admin's computer (`scripts/ma-reconcile/`), driven by Claude Code with the `ma-reconcile` skill, and never changes a movie: every fix happens by hand in the admin form. Each match decision is remembered in `ma_matches`, so an uncertain match is asked about once. An entry can match only one movie, but several entries (editions such as "Step Brothers" and "Step Brothers (Unrated)") can match the same movie, which counts as on Movies Anywhere in its best quality (4K > HD > SD).
+
+**Master sheet**
+The one ongoing Google Sheet every reconciliation updates, owned by the admin. Its `Issues` tab has one row per issue, identified by a hidden Key (issue kind plus movie or Content ID), so sorting and filtering never confuse a run. A run adds new issues, refreshes ones still found, marks gone ones fixed, and unticks a ticked row whose issue is still found ("still found"); it never deletes a row. The To do filter view hides ticked and fixed rows; the unfiltered sheet keeps the history. A `Summary` tab holds the latest run's counts.
+
+**Ignore**
+A remembered answer that an export entry is not a movie in the collection and should stop being listed, for example a movie the household owns on Movies Anywhere but doesn't want in the collection. It is stored as an `ma_matches` row with verdict `ignore`. Not the same as a user's Ignored list (`user_movies.ignored`), which hides a movie from that user's browsing.

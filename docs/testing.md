@@ -4,7 +4,7 @@ Three test layers, each with its own runner. None of them run in CI; Cloudflare 
 
 | Layer | Runner | Command | Where tests live |
 |---|---|---|---|
-| Unit: stores, `lib/` helpers, composables | Vitest | `npm test` (`npm run test:watch` while working) | `src/**/__tests__/*.spec.js` |
+| Unit: stores, `lib/` helpers, composables, local tools | Vitest | `npm test` (`npm run test:watch` while working) | `src/**/__tests__/*.spec.js`, `scripts/**/__tests__/*.spec.js` |
 | Edge Functions | Deno | `npm run test:functions` | `supabase/functions/<name>/*.test.ts` |
 | End-to-end | Playwright | `npm run test:e2e` (`npm run test:e2e:ui` to debug) | `e2e/`, signed-in flows in `e2e/authenticated/` |
 

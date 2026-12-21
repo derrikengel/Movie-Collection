@@ -16,6 +16,7 @@ Full annotated tree in CLAUDE.md § Project File Structure. Where each kind of t
 | Design tokens / global CSS | `src/assets/global.css` | |
 | Service worker | `src/sw.js` | |
 | Edge Function | `supabase/functions/<name>/` | `notify-movie-added` |
+| Local admin tool (Node, run with `node --env-file=.env`) | `scripts/<name>/`, tests in `scripts/<name>/__tests__/` | `ma-reconcile` |
 | Static assets | `public/` | |
 | Domain glossary | `CONTEXT.md` | |
 | Decision records | `_work/<slug>/discovery.md`, archived to `_work/shipped/<slug>/` | `_work/shipped/related-movies/discovery.md` |

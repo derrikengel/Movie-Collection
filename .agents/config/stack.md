@@ -15,7 +15,7 @@ Runbook: `docs/testing.md`. Verified 2026-12-16 on Windows (PowerShell):
 
 | Command | Runs | Result |
 |---|---|---|
-| `npm test` | Vitest unit tests, `src/**/__tests__/*.spec.js` | 9 passed |
+| `npm test` | Vitest unit tests, `src/**/__tests__/*.spec.js` and `scripts/**/__tests__/*.spec.js` | 9 passed |
 | `npm run test:functions` | Deno tests, `supabase/functions/**/*.test.ts` | 4 passed |
 | `npm run test:e2e` | Playwright against `npm run dev` and production Supabase | 6 passed |
 
